@@ -5,11 +5,11 @@ IMS controls, radio configuration and live network diagnostics for Google Tensor
 [**Download 2.3**](https://github.com/barrylk/Pixel-IMS-5G/releases/download/v2.3/Pixel-IMS-5G-v2.3.apk) · [Release notes](https://github.com/barrylk/Pixel-IMS-5G/releases/tag/v2.3) · [Install and update guide](docs/release-guide.md) · [Changelog](CHANGELOG.md) · [Report an issue](https://github.com/barrylk/Pixel-IMS-5G/issues)
 
 <p align="center">
-  <a href="https://github.com/barrylk/Pixel-IMS-5G/blob/main/assets/promo/pixel-ims-5g-promo.mp4">
-    <img src="assets/promo/preview.gif" alt="Pixel IMS 5G promo: VoLTE, 5G, Bands, Monitor" width="760">
+  <a href="https://github.com/barrylk/Pixel-IMS-5G/blob/main/assets/promo/pixel-ims-5g-v2.3-promo-vertical.mp4">
+    <img src="assets/promo/v2.3-preview.gif" alt="Pixel IMS 5G 2.3 promo: Pixel 10 Pro XL fixed, one tap, 535 Mbps on 5G" width="300">
   </a>
   <br>
-  <sub><a href="https://github.com/barrylk/Pixel-IMS-5G/blob/main/assets/promo/pixel-ims-5g-promo.mp4">Watch the promo with sound</a> · <a href="https://github.com/barrylk/Pixel-IMS-5G/blob/main/assets/promo/pixel-ims-5g-promo-vertical.mp4">9:16 vertical</a></sub>
+  <sub><b>New in 2.3:</b> <a href="https://github.com/barrylk/Pixel-IMS-5G/blob/main/assets/promo/pixel-ims-5g-v2.3-promo-vertical.mp4">watch the 2.3 promo with sound</a> · Earlier promo: <a href="https://github.com/barrylk/Pixel-IMS-5G/blob/main/assets/promo/pixel-ims-5g-promo.mp4">16:9</a> · <a href="https://github.com/barrylk/Pixel-IMS-5G/blob/main/assets/promo/pixel-ims-5g-promo-vertical.mp4">9:16</a></sub>
 </p>
 
 ## Current release: 2.3
