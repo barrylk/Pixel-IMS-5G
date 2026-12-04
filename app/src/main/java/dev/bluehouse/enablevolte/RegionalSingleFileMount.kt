@@ -3,13 +3,14 @@ package dev.bluehouse.enablevolte
 /** Generated for the module's boot stage. No parent directory or partition is mounted. */
 internal fun regionalSingleFileBootScript(
     targetPath: String = "/vendor/firmware/carrierconfig/cfg.db",
+    sourceName: String = "cfg.db",
 ): String {
     val quotedTarget = "'" + targetPath.replace("'", "'\\''") + "'"
     return """
         #!/system/bin/sh
         MODDIR="${'$'}{0%/*}"
         TARGET=$quotedTarget
-        SOURCE="${'$'}MODDIR/files/cfg.db"
+        SOURCE="${'$'}MODDIR/files/$sourceName"
         STATUS="${'$'}MODDIR/bind.status"
         fail() { printf '%s\n' "${'$'}1" > "${'$'}STATUS"; exit 0; }
         [ -f "${'$'}MODDIR/disable" ] && exit 0

@@ -27,6 +27,7 @@ import androidx.compose.material.icons.automirrored.rounded.MenuBook
 import androidx.compose.material.icons.rounded.Insights
 import androidx.compose.material.icons.rounded.SignalCellularAlt
 import androidx.compose.material.icons.rounded.Tune
+import androidx.compose.material.icons.rounded.Favorite
 import dev.bluehouse.enablevolte.components.IconRowDivider
 import dev.bluehouse.enablevolte.components.IosColors
 import dev.bluehouse.enablevolte.components.IconTile
@@ -78,6 +79,7 @@ internal fun HomeDashboard(
     onDismissNote: () -> Unit,
     onFix: (ReadinessCheck) -> Unit,
     patchContent: (@Composable () -> Unit)? = null,
+    fixContent: (@Composable () -> Unit)? = null,
 ) {
     val actions = LocalAppActions.current
     val selected = sims.firstOrNull { it.id == selectedId }
@@ -133,6 +135,10 @@ internal fun HomeDashboard(
                 "Setup checks do not confirm a live 5G connection"
             },
         )
+        if (fixContent != null && selected != null) {
+            GroupLabel("Fix 5G")
+            fixContent()
+        }
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             HomeTile(
                 "5G mode setting",
@@ -241,6 +247,13 @@ internal fun HomeDashboard(
                 subtitle = "Attach trace, physical channels, carrier settings",
                 onClick = { onNavigate("network/diagnostics") },
                 leading = { IconTile(Icons.Rounded.Insights, IosColors.indigo) },
+            ) { Chevron() }
+            IconRowDivider()
+            ListRow(
+                "Fund this project",
+                subtitle = "Support new fixes and devices · Special thanks",
+                onClick = actions.onAbout,
+                leading = { IconTile(Icons.Rounded.Favorite, IosColors.pink) },
             ) { Chevron() }
             IconRowDivider()
             ListRow(

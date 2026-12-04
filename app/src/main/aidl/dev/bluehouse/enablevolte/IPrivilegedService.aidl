@@ -22,4 +22,9 @@ interface IPrivilegedService {
     String getModemLoggingStatus();
     String setModemLogging(boolean enable);
     String cycleAirplaneMode(int offSeconds);
+    // simPlmns: comma-separated MCC+MNC of the active SIMs, e.g. "41302,41305".
+    String getCapabilityPatchStatus(String simPlmns);
+    // mccs: comma-separated country codes to add to the 5G capability profile, e.g. "413".
+    String installCapabilityPatch(String mccs, String simPlmns);
+    String scheduleCapabilityPatchRemoval(String simPlmns);
 }

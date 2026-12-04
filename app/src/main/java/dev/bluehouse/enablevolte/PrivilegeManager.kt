@@ -90,6 +90,28 @@ object PrivilegeManager {
     fun scheduleRegionalModemPatchRemoval(): RegionalModemPatchStatus =
         rootRegionalPatchCall { it.scheduleRegionalModemPatchRemoval() }
 
+    /** [simPlmns] are MCC+MNC strings such as "41302". */
+    fun getCapabilityPatchStatus(simPlmns: List<String>): CapabilityPatchStatus =
+        rootCapabilityCall { it.getCapabilityPatchStatus(simPlmns.joinToString(",")) }
+
+    fun installCapabilityPatch(mccs: List<String>, simPlmns: List<String>): CapabilityPatchStatus =
+        rootCapabilityCall { it.installCapabilityPatch(mccs.joinToString(","), simPlmns.joinToString(",")) }
+
+    fun scheduleCapabilityPatchRemoval(simPlmns: List<String>): CapabilityPatchStatus =
+        rootCapabilityCall { it.scheduleCapabilityPatchRemoval(simPlmns.joinToString(",")) }
+
+    private fun rootCapabilityCall(call: (IPrivilegedService) -> String): CapabilityPatchStatus {
+        if (activeMode != PrivilegeMode.ROOT || !isRootReady()) {
+            return CapabilityPatchStatus.unavailable("Root mode is required to read the modem's capability table.")
+        }
+        return runCatching {
+            CapabilityPatchStatus.fromJson(call(requireNotNull(rootBridge)))
+        }.getOrElse {
+            Log.w(TAG, "Capability patch operation failed", it)
+            CapabilityPatchStatus.unavailable(it.message ?: "Root service operation failed.")
+        }
+    }
+
     /**
      * Writes a ZIP of radio logs into [output] from the root service. Root only: the vendor
      * RIL and modem log directories are not readable through Shizuku.

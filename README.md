@@ -2,7 +2,7 @@
 
 IMS controls, radio configuration and live network diagnostics for Google Tensor Pixel phones, with **Root** and **Shizuku** backends.
 
-[**Download 2.2.10**](https://github.com/barrylk/Pixel-IMS-5G/releases/download/v2.2.10/Pixel-IMS-5G-v2.2.10.apk) · [Release notes](https://github.com/barrylk/Pixel-IMS-5G/releases/tag/v2.2.10) · [Install and update guide](docs/release-guide.md) · [Changelog](CHANGELOG.md) · [Report an issue](https://github.com/barrylk/Pixel-IMS-5G/issues)
+[**Download 2.3**](https://github.com/barrylk/Pixel-IMS-5G/releases/download/v2.3/Pixel-IMS-5G-v2.3.apk) · [Release notes](https://github.com/barrylk/Pixel-IMS-5G/releases/tag/v2.3) · [Install and update guide](docs/release-guide.md) · [Changelog](CHANGELOG.md) · [Report an issue](https://github.com/barrylk/Pixel-IMS-5G/issues)
 
 <p align="center">
   <a href="https://github.com/barrylk/Pixel-IMS-5G/blob/main/assets/promo/pixel-ims-5g-promo.mp4">
@@ -12,26 +12,28 @@ IMS controls, radio configuration and live network diagnostics for Google Tensor
   <sub><a href="https://github.com/barrylk/Pixel-IMS-5G/blob/main/assets/promo/pixel-ims-5g-promo.mp4">Watch the promo with sound</a> · <a href="https://github.com/barrylk/Pixel-IMS-5G/blob/main/assets/promo/pixel-ims-5g-promo-vertical.mp4">9:16 vertical</a></sub>
 </p>
 
-## Current release: 2.2.10
+## Current release: 2.3
 
-**2.2.10 adds KernelSU late-load (temporary root) support** to the regional modem patch: the same verified single-file bind now runs when temporary root is applied after boot. Toggle airplane mode or reinsert the SIM afterwards, and reapply temporary root after each reboot. It uses version code **42** and updates existing public installations in place.
+**2.3 fixes 5G on the Pixel 10 Pro XL and adds a one-tap Fix 5G button.** It uses version code **43** and updates existing public installations in place.
 
-**2.2.9 makes the radio log summary readable**: a 5G / EN-DC timeline of real changes only, plus the last boot time and when each modem capability log was written.
-
-**2.2.8 added root radio log capture to Field Test**: one tap saves the vendor RIL logs, the modem's capability logs and radio state to a ZIP in Downloads, shows the modem's EN-DC capability events with cause codes, and redacts identifiers by default. Application ID `com.nirmala.pixel5gims`.
-
-2.2.7 Liquid, included in this release, was a complete redesign with a far more detailed live network monitor:
-
-| Included changes | What they do |
+| What's new | What it does |
 | --- | --- |
-| Liquid Glass redesign | New Home and Network screens with translucent glass panels, clear type and plain-language explanations, in light and dark |
-| Live carrier aggregation | Every current LTE CA carrier with its own band, channel, PCI, bandwidth and signal readings, visible without extra panels; totals follow each sample |
-| Honest 5G status | Separates the LTE anchor, active 5G carrier and nearby cells; shows *5G advertised · LTE only* when the modem reports EN-DC unavailable |
-| Clean carrier names | Fixes raw service-state text and numeric titles such as `413-02` |
-| Setup-focused Home | Access, enabled settings and modem compatibility on Home; live readings on Network |
-| More supported Pixels | Adds Pixel 8a, Pixel 9a, Pixel 10 and Pixel 10a to the modem-patch device list |
+| **Fix 5G on this device** | One button on Home. It first checks whether this phone tells the tower it has 5G bands, then turns on VoLTE, VoNR, the LTE+ icon, LTE+ and 5G NSA + SA, and installs only the modem patches this phone needs |
+| **Pixel 10 Pro XL 5G fixed** | The Pixel 10's modem picks its 5G capability profile from a network table that has no entry for Sri Lanka (MCC 413), so it reported no 5G band combinations and the network never added 5G. The new **5G band patch** lists the country under a 5G profile. Field-tested on Dialog: 5G NSA on B1 + B3 + B41 + n78, up to 535 Mbps down |
+| **Manual patches** | Install the original carrier database fix, the new 5G band patch, or both, and remove either one |
+| **Clear Glass design** | A new iOS-style look across the app with Inter type, system colours and inset grouped lists |
+| **Pixel 10 field run** | Field Test can run a 5-minute 5G test with modem logs, speed tests and signal samples, saved to one ZIP |
+| **Thank you, and Fund this project** | Special thanks to Sanjana Perera of S & R Technologies and Cellular for lending the Pixel 10 Pro XL, and a LankaQR funding section in About |
 
-**Known limitation:** some Pixel 10 Pro XL users still stay on LTE where other phones on the same SIM and tower get n78. The patch is active and the phone advertises n78 capability, but the network does not add the 5G leg. This is not fixed yet; use **Field Test → Radio log capture** right after reproducing it to collect the evidence.
+### Which patch does a phone need?
+
+| Phone | What it tells the tower | What Fix 5G installs |
+| --- | --- | --- |
+| Pixel 6, 6a, 7, 7 Pro, 7a, 8 | The modem builds its own 5G capability report | Carrier settings and the original carrier database fix |
+| Pixel 9 / 10 on a network the modem's table lists | The carrier's 5G profile | Carrier settings and the original carrier database fix |
+| Pixel 9 / 10 on a network the table does not list (e.g. Sri Lanka) | No 5G bands, so no 5G | Carrier settings, the original fix **and** the 5G band patch |
+
+The 5G band patch is applied automatically only where it was verified on air (Sri Lanka, MCC 413). For other countries it is offered under **Manual patches**.
 
 The optimized release APK is signed with the established public release identity and verified after publication; see the [verification details](docs/release-guide.md#public-apk-verification).
 
@@ -64,6 +66,8 @@ The experimental patch validates the current Tensor firmware database, patches a
 - **Magisk / APatch:** the existing systemless module installation path is retained.
 - **Firmware changes or an inactive old KernelSU overlay:** use **Revalidate for this firmware**, review the confirmation, install and reboot when requested.
 - **After reboot:** require **Patch active** in the app before treating the patch as mounted. An installed module alone does not prove activation.
+
+- **5G band patch (Pixel 9 / 10):** a second module, `pixelims5g_uecap`, binds only `/vendor/firmware/uecapconfig/ap_plmn_mapping.binarypb` with the same hash, label and rollback checks. The app rebuilds the table byte for byte and only appends the country wildcard to the `IN_GEN` profile. The modem reads it at boot, so reboot after installing.
 
 Mounting the database does not prove the network accepted an NR connection. Coverage, carrier provisioning, hardware support and network policy still determine whether 5G attaches.
 
@@ -121,6 +125,18 @@ Build with **JDK 17**, Android SDK **36**, build tools **36.0.0** and the full A
 Developed by **Nadeeja Nirmala**.
 
 [GitHub](https://github.com/barrylk) · [Facebook](https://www.facebook.com/nirmalafromslk/) · [Bug reports and feedback](https://github.com/barrylk/Pixel-IMS-5G/issues)
+
+### Special thanks
+
+**[Sanjana Perera](https://www.facebook.com/share/1A6pZhnFNU/)** of S & R Technologies and Cellular lent his Pixel 10 Pro XL, which made it possible to find and fix the Pixel 10 5G issue. Thank you!
+
+### Fund this project
+
+Pixel IMS 5G is free and always will be. Behind each fix are late nights, borrowed phones and long walks to the nearest 5G tower to test one more time. If this app gave you back calls, LTE+ or 5G, your support, big or small, keeps it going.
+
+**Current goal:** a better development setup, so new fixes, new Pixels and new features reach you faster.
+
+<p align="center"><img src="assets/fund/lankaqr.jpg" alt="LankaQR code for contributions" width="240"><br><sub>Scan with any LankaQR banking app</sub></p>
 
 ## Origin and license
 
