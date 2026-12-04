@@ -15,6 +15,7 @@ import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.Science
 import androidx.compose.material.icons.filled.Share
+import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
@@ -35,17 +36,43 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.Spacer
+import dev.bluehouse.enablevolte.components.BottomBarSpacer
+import dev.bluehouse.enablevolte.components.Chevron
+import dev.bluehouse.enablevolte.components.PageEnd
+import dev.bluehouse.enablevolte.ui.theme.Mono
+import dev.bluehouse.enablevolte.components.ClearSwitch
+import dev.bluehouse.enablevolte.components.ContentCard
+import dev.bluehouse.enablevolte.components.GroupCard
+import dev.bluehouse.enablevolte.components.GroupDivider
+import dev.bluehouse.enablevolte.components.GroupLabel
+import dev.bluehouse.enablevolte.components.HeroCard
+import dev.bluehouse.enablevolte.components.ListRow
+import dev.bluehouse.enablevolte.components.NoteBox
+import dev.bluehouse.enablevolte.components.PageTitle
+import dev.bluehouse.enablevolte.components.PrimaryPillButton
+import dev.bluehouse.enablevolte.components.SimPicker
+import dev.bluehouse.enablevolte.components.StatusPill
+import dev.bluehouse.enablevolte.components.TonalPillButton
+import dev.bluehouse.enablevolte.components.statusToneColor
 import dev.bluehouse.enablevolte.FieldTestReporter
 import dev.bluehouse.enablevolte.FieldTestResult
 import dev.bluehouse.enablevolte.MobileRadioIsolation
 import dev.bluehouse.enablevolte.MobileRadioIsolationSession
+import dev.bluehouse.enablevolte.ModemLoggingStatus
+import dev.bluehouse.enablevolte.Pixel10FieldRun
 import dev.bluehouse.enablevolte.PrivilegeManager
 import dev.bluehouse.enablevolte.PrivilegeMode
 import dev.bluehouse.enablevolte.R
 import dev.bluehouse.enablevolte.RadioLogCaptureResult
+import dev.bluehouse.enablevolte.RadioLogDigest
 import dev.bluehouse.enablevolte.RadioLogExport
 import dev.bluehouse.enablevolte.SubscriptionModer
 import dev.bluehouse.enablevolte.components.Panel
@@ -223,165 +250,99 @@ fun FieldTestPage(subscriptions: List<SubscriptionInfo>) {
     }
 
     Column(
-        modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp).verticalScroll(rememberScrollState()),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
+        modifier = Modifier.padding(horizontal = 16.dp).verticalScroll(rememberScrollState()),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        PremiumPageIntro(
-            eyebrow = stringResource(R.string.premium_field_eyebrow),
-            title = stringResource(R.string.premium_field_title),
-            description = stringResource(R.string.premium_field_description),
+        PageTitle(stringResource(R.string.field_test_short))
+        SimPicker(
+            items = subscriptions.map { it.subscriptionId to it.uniqueName },
+            selectedId = selectedSubscription?.subscriptionId,
+            onSelect = { if (runningMode == null) selectedSubId = it },
+            enabled = runningMode == null,
         )
-        PremiumSectionLabel(stringResource(R.string.sim_detected))
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            subscriptions.forEach { subscription ->
-                FilterChip(
-                    selected = selectedSubscription?.subscriptionId == subscription.subscriptionId,
-                    onClick = { if (runningMode == null) selectedSubId = subscription.subscriptionId },
-                    label = { Text(subscription.uniqueName) },
+
+        HeroCard(
+            title = "Test this SIM",
+            eyebrow = "Timed diagnostic report",
+            body = stringResource(R.string.premium_field_description) + " " + stringResource(R.string.field_test_privacy),
+        ) {
+            if (runningMode != null) {
+                LinearProgressIndicator(
+                    progress = { progress.toFloat() / FieldTestReporter.SAMPLE_COUNT },
+                    modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+                    color = if (runningMode == "aggressive") statusToneColor(StatusTone.WARNING) else MaterialTheme.colorScheme.primary,
                 )
             }
-        }
-
-        Panel(Modifier.fillMaxWidth()) {
-            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Row(
-                    Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
-                ) {
-                    Row(
-                        modifier = Modifier.weight(1f),
-                        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    ) {
-                        Icon(Icons.Filled.Science, null, tint = MaterialTheme.colorScheme.primary)
-                        Text(stringResource(R.string.standard_field_test), style = MaterialTheme.typography.titleLarge)
-                    }
-                    PremiumStatusChip(stringResource(R.string.premium_safe), StatusTone.SUCCESS)
-                }
-                Text(
-                    stringResource(R.string.field_test_privacy),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                if (runningMode == "standard") {
-                    LinearProgressIndicator(
-                        progress = { progress.toFloat() / FieldTestReporter.SAMPLE_COUNT },
-                        modifier = Modifier.fillMaxWidth(),
+            Row(
+                Modifier.fillMaxWidth().padding(top = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                if (runningMode == "aggressive") {
+                    TonalPillButton(
+                        stringResource(R.string.stop_and_restore) + " · " + stringResource(R.string.field_test_progress, progress, FieldTestReporter.SAMPLE_COUNT),
+                        { activeJob?.cancel() },
+                        Modifier.weight(1f),
+                        danger = true,
                     )
-                }
-                Button(
-                    enabled = selectedSubscription != null && runningMode == null,
-                    onClick = { start(aggressive = false) },
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Text(
-                        if (runningMode == "standard") {
+                } else {
+                    PrimaryPillButton(
+                        text = if (runningMode == "standard") {
                             stringResource(R.string.field_test_progress, progress, FieldTestReporter.SAMPLE_COUNT)
                         } else {
-                            stringResource(R.string.start_field_test)
+                            "Start test"
                         },
+                        onClick = { start(aggressive = false) },
+                        enabled = selectedSubscription != null && runningMode == null,
+                        modifier = Modifier.weight(1f),
+                    )
+                    TonalPillButton(
+                        "Aggressive",
+                        { confirmAggressive = true },
+                        enabled = selectedSubscription != null && runningMode == null,
                     )
                 }
             }
+            Text(
+                "Aggressive opens every supported LTE/NR gate for two minutes with small data checks, then restores your settings. You are asked first.",
+                fontSize = 10.5.sp,
+                lineHeight = 14.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(top = 2.dp),
+            )
         }
 
-        Panel(Modifier.fillMaxWidth()) {
-            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Row(
-                    Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
-                ) {
-                    Row(
-                        modifier = Modifier.weight(1f),
-                        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    ) {
-                        Icon(Icons.Filled.Bolt, null, tint = MaterialTheme.colorScheme.tertiary)
-                        Text(
-                            stringResource(R.string.aggressive_5g_test),
-                            style = MaterialTheme.typography.titleLarge,
-                            color = MaterialTheme.colorScheme.tertiary,
-                        )
-                    }
-                    PremiumStatusChip(stringResource(R.string.premium_expert), StatusTone.WARNING)
+        if (Pixel10FieldRun.isSupportedDevice()) {
+            Pixel10FieldRunPanel(
+                subscription = selectedSubscription,
+                otherTestRunning = runningMode != null && runningMode != P10_RUN_MODE,
+                onRunningChange = { running -> runningMode = if (running) P10_RUN_MODE else null },
+            )
+        }
+
+        status?.let { NoteBox(it, StatusTone.ACCENT) }
+        error?.let { NoteBox(it, StatusTone.DANGER) }
+        result?.let { report ->
+            GroupLabel("Last report")
+            GroupCard {
+                ListRow(report.fileName, subtitle = report.summary) {
+                    StatusPill(stringResource(R.string.field_test_complete), StatusTone.SUCCESS)
                 }
-                Text(
-                    stringResource(R.string.aggressive_5g_description),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                if (runningMode == "aggressive") {
-                    LinearProgressIndicator(
-                        progress = { progress.toFloat() / FieldTestReporter.SAMPLE_COUNT },
-                        modifier = Modifier.fillMaxWidth(),
-                        color = MaterialTheme.colorScheme.tertiary,
-                    )
-                    Button(
-                        onClick = { activeJob?.cancel() },
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        Text(stringResource(R.string.stop_and_restore))
-                    }
-                    Text(stringResource(R.string.field_test_progress, progress, FieldTestReporter.SAMPLE_COUNT))
-                } else {
-                    Button(
-                        enabled = selectedSubscription != null && runningMode == null,
-                        onClick = { confirmAggressive = true },
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        Text(stringResource(R.string.start_aggressive_test))
-                    }
-                }
-                Text(
-                    stringResource(R.string.aggressive_warning),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.error,
-                )
+                GroupDivider()
+                ListRow(stringResource(R.string.share_field_test), onClick = { share(report) }) { Chevron() }
             }
         }
 
         RadioLogCapturePanel()
-
-        if (status != null || error != null) {
-            Panel(Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                    PremiumStatusChip(
-                        label = if (error == null) {
-                            stringResource(R.string.premium_active)
-                        } else {
-                            stringResource(R.string.premium_attention)
-                        },
-                        tone = if (error == null) StatusTone.ACCENT else StatusTone.DANGER,
-                    )
-                    status?.let { Text(it, color = MaterialTheme.colorScheme.primary) }
-                    error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-                }
-            }
-        }
-        result?.let { report ->
-            Panel(Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    PremiumStatusChip(stringResource(R.string.field_test_complete), StatusTone.SUCCESS)
-                    Text(
-                        stringResource(R.string.field_test_saved, report.fileName),
-                        style = MaterialTheme.typography.titleMedium,
-                    )
-                    Text(report.summary, color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.bodyMedium)
-                    OutlinedButton(onClick = { share(report) }, modifier = Modifier.fillMaxWidth()) {
-                        Icon(Icons.Filled.Share, contentDescription = null)
-                        Text(stringResource(R.string.share_field_test))
-                    }
-                }
-            }
-        }
+        PageEnd()
     }
 }
 
 /**
  * Root-only capture of the vendor RIL and modem logs that explain an EN-DC decision.
  *
- * Read-only: it never enables logging or changes radio settings. The archive is saved to
+ * The capture is read-only. Modem DM logging is a separate switch that changes one vendor
+ * property, only after the user confirms. The archive is saved to
  * Downloads next to Field Test reports and can be shared from here.
  */
 @Suppress("ktlint:standard:function-naming")
@@ -395,6 +356,287 @@ private fun RadioLogCapturePanel() {
     var busy by remember { mutableStateOf(false) }
     var capture by remember { mutableStateOf<RadioLogCaptureResult?>(null) }
     var captureError by remember { mutableStateOf<String?>(null) }
+    var includeModem by rememberSaveable { mutableStateOf(false) }
+    var modemStatus by remember { mutableStateOf<ModemLoggingStatus?>(null) }
+    var modemBusy by remember { mutableStateOf(false) }
+    var modemMessage by remember { mutableStateOf<String?>(null) }
+    var confirmModem by remember { mutableStateOf(false) }
+    val modemState = modemStatus?.state
+    val modemSupported = modemState != null && modemState != RadioLogDigest.ModemLoggingState.UNSUPPORTED
+    val modemOn = modemState == RadioLogDigest.ModemLoggingState.RUNNING ||
+        modemState == RadioLogDigest.ModemLoggingState.STARTING
+
+    LaunchedEffect(rootReady) {
+        if (rootReady) modemStatus = runCatching { RadioLogExport.modemLoggingStatus() }.getOrNull()
+    }
+
+    fun switchModemLogging(enable: Boolean) {
+        modemBusy = true
+        modemMessage = null
+        scope.launch {
+            try {
+                val status = RadioLogExport.setModemLogging(enable)
+                modemStatus = status
+                modemMessage = status.message.ifBlank { null }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (failure: Throwable) {
+                modemMessage = failure.message ?: failure.javaClass.simpleName
+            } finally {
+                modemBusy = false
+            }
+        }
+    }
+
+    if (confirmModem) {
+        AlertDialog(
+            onDismissRequest = { confirmModem = false },
+            title = { Text(stringResource(R.string.modem_logging_confirm_title)) },
+            text = { Text(stringResource(R.string.modem_logging_confirm_text)) },
+            confirmButton = {
+                Button(onClick = {
+                    confirmModem = false
+                    switchModemLogging(true)
+                }) {
+                    Text(stringResource(R.string.modem_logging_confirm))
+                }
+            },
+            dismissButton = {
+                OutlinedButton(onClick = { confirmModem = false }) {
+                    Text(stringResource(R.string.modem_logging_cancel))
+                }
+            },
+        )
+    }
+
+    GroupLabel(stringResource(R.string.radio_logs_title) + " · " + stringResource(R.string.radio_logs_root_chip).lowercase())
+    GroupCard {
+        ListRow(
+            title = stringResource(R.string.radio_logs_redact),
+            subtitle = stringResource(R.string.radio_logs_redact_summary),
+        ) {
+            ClearSwitch(checked = redact, enabled = !busy, onCheckedChange = { redact = it })
+        }
+        if (rootReady) {
+            GroupDivider()
+            ListRow(
+                title = stringResource(R.string.modem_logging_title),
+                subtitle = stringResource(R.string.modem_logging_summary, modemStatus?.directory?.ifBlank { null } ?: "/data/vendor/slog"),
+                below = {
+                    Spacer(Modifier.size(4.dp))
+                    StatusPill(
+                        stringResource(
+                            when (modemState) {
+                                null -> R.string.modem_logging_state_unknown
+                                RadioLogDigest.ModemLoggingState.UNSUPPORTED -> R.string.modem_logging_state_unsupported
+                                RadioLogDigest.ModemLoggingState.OFF -> R.string.modem_logging_state_off
+                                RadioLogDigest.ModemLoggingState.STARTING -> R.string.modem_logging_state_starting
+                                RadioLogDigest.ModemLoggingState.RUNNING -> R.string.modem_logging_state_running
+                                RadioLogDigest.ModemLoggingState.STOPPING -> R.string.modem_logging_state_stopping
+                            },
+                        ),
+                        when (modemState) {
+                            RadioLogDigest.ModemLoggingState.RUNNING -> StatusTone.SUCCESS
+                            RadioLogDigest.ModemLoggingState.STARTING, RadioLogDigest.ModemLoggingState.STOPPING -> StatusTone.WARNING
+                            else -> StatusTone.NEUTRAL
+                        },
+                        live = modemState == RadioLogDigest.ModemLoggingState.RUNNING,
+                    )
+                    modemStatus?.takeIf { modemSupported }?.let { status ->
+                        Text(
+                            stringResource(R.string.modem_logging_files, status.files, Formatter.formatShortFileSize(context, status.bytes)),
+                            fontSize = 11.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    if (modemBusy) LinearProgressIndicator(Modifier.fillMaxWidth().padding(top = 4.dp))
+                    modemMessage?.let { Text(it, fontSize = 11.sp, lineHeight = 15.sp, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                },
+            ) {
+                ClearSwitch(
+                    checked = modemOn,
+                    enabled = modemSupported && !busy && !modemBusy,
+                    onCheckedChange = { want -> if (want) confirmModem = true else switchModemLogging(false) },
+                )
+            }
+            GroupDivider()
+            ListRow(
+                title = stringResource(R.string.modem_logging_include),
+                subtitle = stringResource(R.string.modem_logging_include_summary),
+            ) {
+                ClearSwitch(
+                    checked = includeModem && modemSupported,
+                    enabled = modemSupported && !busy,
+                    onCheckedChange = { includeModem = it },
+                )
+            }
+        }
+    }
+    if (!redact) NoteBox(stringResource(R.string.radio_logs_unredacted_warning), StatusTone.DANGER)
+    if (rootReady && includeModem && modemSupported) NoteBox(stringResource(R.string.modem_logging_include_warning), StatusTone.DANGER)
+    if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
+    PrimaryPillButton(
+        text = stringResource(if (busy) R.string.radio_logs_capturing else R.string.radio_logs_capture),
+        onClick = {
+            busy = true
+            captureError = null
+            capture = null
+            scope.launch {
+                try {
+                    capture = RadioLogExport.capture(context, redact, includeModem && modemSupported)
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (failure: Throwable) {
+                    captureError = failure.message ?: failure.javaClass.simpleName
+                } finally {
+                    busy = false
+                    modemStatus = runCatching { RadioLogExport.modemLoggingStatus() }.getOrNull() ?: modemStatus
+                }
+            }
+        },
+        enabled = rootReady && !busy,
+        modifier = Modifier.fillMaxWidth(),
+    )
+    Text(
+        stringResource(R.string.radio_logs_description),
+        fontSize = 10.5.sp,
+        lineHeight = 14.sp,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(horizontal = 6.dp),
+    )
+    if (!rootReady) NoteBox(stringResource(R.string.radio_logs_root_only), StatusTone.NEUTRAL)
+    captureError?.let { NoteBox(it, StatusTone.DANGER) }
+    capture?.let { result ->
+        ContentCard {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    stringResource(
+                        R.string.radio_logs_saved,
+                        result.fileName,
+                        result.fileCount,
+                        Formatter.formatShortFileSize(context, result.bytes),
+                    ),
+                    fontSize = 14.sp,
+                    lineHeight = 19.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.weight(1f),
+                )
+                StatusPill(stringResource(R.string.field_test_complete), StatusTone.SUCCESS)
+            }
+            if (result.bootTime.isNotBlank()) {
+                Text(stringResource(R.string.radio_logs_last_boot, result.bootTime), fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            if (result.rilFiles == 0) NoteBox(stringResource(R.string.radio_logs_no_ril, result.rilDirectory), StatusTone.WARNING)
+            Text(stringResource(R.string.radio_logs_endc_events), fontSize = 13.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 4.dp))
+            if (result.endcEvents.isEmpty()) {
+                Text(stringResource(R.string.radio_logs_endc_none), fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            } else {
+                result.endcEvents.takeLast(8).forEach {
+                    Text(it, fontSize = 10.5.sp, lineHeight = 15.sp, fontFamily = Mono, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+            if (result.uecap.isNotEmpty()) {
+                Text(stringResource(R.string.radio_logs_uecap), fontSize = 13.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 4.dp))
+                result.uecap.takeLast(4).forEach {
+                    Text(it, fontSize = 10.5.sp, lineHeight = 15.sp, fontFamily = Mono, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+            if (result.modemFiles > 0) {
+                NoteBox(
+                    stringResource(R.string.modem_logging_captured, result.modemFiles, Formatter.formatShortFileSize(context, result.modemBytes)),
+                    StatusTone.DANGER,
+                )
+            }
+            if (modemOn) NoteBox(stringResource(R.string.modem_logging_turn_off_reminder), StatusTone.WARNING)
+            if (result.skipped > 0) {
+                Text(stringResource(R.string.radio_logs_skipped, result.skipped), fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            TonalPillButton(
+                stringResource(R.string.radio_logs_share),
+                {
+                    val intent = Intent(Intent.ACTION_SEND).apply {
+                        type = "application/zip"
+                        putExtra(Intent.EXTRA_STREAM, result.uri)
+                        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                    }
+                    context.startActivity(Intent.createChooser(intent, context.getString(R.string.radio_logs_share)))
+                },
+                small = true,
+            )
+        }
+    }
+}
+
+private const val P10_RUN_MODE = "p10-run"
+
+/**
+ * The one-button Pixel 10 5G field run: modem log, Wi-Fi off, temporary 5G gates, airplane
+ * re-attach, five minutes of sampling with three speed tests, radio logs, one ZIP.
+ * Root only; everything it changes is restored when it ends or the user presses Stop.
+ */
+@Suppress("ktlint:standard:function-naming")
+@Composable
+private fun Pixel10FieldRunPanel(
+    subscription: SubscriptionInfo?,
+    otherTestRunning: Boolean,
+    onRunningChange: (Boolean) -> Unit,
+) {
+    val context = LocalContext.current
+    val view = LocalView.current
+    val scope = rememberCoroutineScope()
+    val rootReady = PrivilegeManager.activeMode == PrivilegeMode.ROOT && PrivilegeManager.isRootReady()
+    var job by remember { mutableStateOf<Job?>(null) }
+    var phase by remember { mutableStateOf<String?>(null) }
+    var elapsed by remember { mutableStateOf(0) }
+    var outcome by remember { mutableStateOf<Pixel10FieldRun.RunResult?>(null) }
+    var failure by remember { mutableStateOf<String?>(null) }
+    var confirm by rememberSaveable { mutableStateOf(false) }
+    val running = job?.isActive == true
+
+    fun start() {
+        val sub = subscription ?: return
+        if (running) return
+        outcome = null
+        failure = null
+        elapsed = 0
+        onRunningChange(true)
+        // A 6-minute run must not be paused by the screen going off.
+        view.keepScreenOn = true
+        job = scope.launch {
+            try {
+                outcome = Pixel10FieldRun.run(context, sub) { progress ->
+                    phase = progress.phase
+                    elapsed = progress.elapsedSeconds
+                }
+            } catch (_: CancellationException) {
+                failure = context.getString(R.string.p10_run_stopped)
+            } catch (error: Throwable) {
+                failure = error.message ?: error.javaClass.simpleName
+            } finally {
+                view.keepScreenOn = false
+                phase = null
+                job = null
+                onRunningChange(false)
+            }
+        }
+    }
+
+    if (confirm) {
+        AlertDialog(
+            onDismissRequest = { confirm = false },
+            title = { Text(stringResource(R.string.p10_run_confirm_title)) },
+            text = { Text(stringResource(R.string.p10_run_confirm_text)) },
+            confirmButton = {
+                Button(onClick = {
+                    confirm = false
+                    start()
+                }) { Text(stringResource(R.string.p10_run_start)) }
+            },
+            dismissButton = {
+                OutlinedButton(onClick = { confirm = false }) { Text(stringResource(R.string.dismiss)) }
+            },
+        )
+    }
 
     Panel(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -408,114 +650,70 @@ private fun RadioLogCapturePanel() {
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    Icon(Icons.Filled.Description, null, tint = MaterialTheme.colorScheme.primary)
-                    Text(stringResource(R.string.radio_logs_title), style = MaterialTheme.typography.titleLarge)
+                    Icon(Icons.Filled.Speed, null, tint = MaterialTheme.colorScheme.primary)
+                    Text(stringResource(R.string.p10_run_title), style = MaterialTheme.typography.titleLarge)
                 }
-                PremiumStatusChip(stringResource(R.string.radio_logs_root_chip), StatusTone.ACCENT)
+                PremiumStatusChip(stringResource(R.string.p10_run_chip), StatusTone.ACCENT)
             }
             Text(
-                stringResource(R.string.radio_logs_description),
+                stringResource(R.string.p10_run_description),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text(stringResource(R.string.radio_logs_redact), style = MaterialTheme.typography.titleMedium)
+            if (running) {
+                LinearProgressIndicator(
+                    progress = { (elapsed.toFloat() / Pixel10FieldRun.ESTIMATED_TOTAL_SECONDS).coerceIn(0f, 1f) },
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Text(
+                    stringResource(R.string.p10_run_elapsed, elapsed / 60, elapsed % 60),
+                    style = MaterialTheme.typography.bodySmall,
+                    fontFamily = FontFamily.Monospace,
+                )
+                phase?.let { Text(it, color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.bodyMedium) }
+                Button(onClick = { job?.cancel() }, modifier = Modifier.fillMaxWidth()) {
+                    Text(stringResource(R.string.stop_and_restore))
+                }
+            } else {
+                Button(
+                    enabled = rootReady && subscription != null && !otherTestRunning,
+                    onClick = { confirm = true },
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text(stringResource(R.string.p10_run_start))
+                }
+                if (!rootReady) {
                     Text(
-                        stringResource(R.string.radio_logs_redact_summary),
+                        stringResource(R.string.p10_run_root_only),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
-                Switch(checked = redact, enabled = !busy, onCheckedChange = { redact = it })
             }
-            if (!redact) {
-                Text(
-                    stringResource(R.string.radio_logs_unredacted_warning),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.error,
-                )
-            }
-            if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
-            Button(
-                enabled = rootReady && !busy,
-                onClick = {
-                    busy = true
-                    captureError = null
-                    capture = null
-                    scope.launch {
-                        try {
-                            capture = RadioLogExport.capture(context, redact)
-                        } catch (cancelled: CancellationException) {
-                            throw cancelled
-                        } catch (failure: Throwable) {
-                            captureError = failure.message ?: failure.javaClass.simpleName
-                        } finally {
-                            busy = false
-                        }
-                    }
-                },
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Text(stringResource(if (busy) R.string.radio_logs_capturing else R.string.radio_logs_capture))
-            }
-            if (!rootReady) {
-                Text(
-                    stringResource(R.string.radio_logs_root_only),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-            captureError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-            capture?.let { result ->
+            failure?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+            outcome?.let { result ->
                 PremiumStatusChip(stringResource(R.string.field_test_complete), StatusTone.SUCCESS)
+                Text(stringResource(R.string.p10_run_saved, result.fileName), style = MaterialTheme.typography.titleMedium)
+                Text(result.summary, color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.bodyMedium)
+                result.speeds.forEach { speed ->
+                    Text(
+                        if (speed.error != null) {
+                            "${speed.label} ${speed.startedAt}: ${speed.error}"
+                        } else {
+                            "${speed.label} ${speed.startedAt}: ↓ ${speed.downMbps?.let { "%.1f".format(it) } ?: "?"} " +
+                                "↑ ${speed.upMbps?.let { "%.1f".format(it) } ?: "?"} Mbps, ${speed.latencyMs ?: "?"} ms"
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        fontFamily = FontFamily.Monospace,
+                    )
+                }
                 Text(
-                    stringResource(
-                        R.string.radio_logs_saved,
-                        result.fileName,
-                        result.fileCount,
-                        Formatter.formatShortFileSize(context, result.bytes),
-                    ),
-                    style = MaterialTheme.typography.titleMedium,
+                    stringResource(R.string.p10_run_modem_bytes, Formatter.formatShortFileSize(context, result.modemBytes)),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = if (result.modemBytes > 0) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                if (result.bootTime.isNotBlank()) {
-                    Text(
-                        stringResource(R.string.radio_logs_last_boot, result.bootTime),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-                if (result.rilFiles == 0) {
-                    Text(
-                        stringResource(R.string.radio_logs_no_ril, result.rilDirectory),
-                        color = MaterialTheme.colorScheme.error,
-                        style = MaterialTheme.typography.bodyMedium,
-                    )
-                }
-                Text(stringResource(R.string.radio_logs_endc_events), style = MaterialTheme.typography.titleSmall)
-                if (result.endcEvents.isEmpty()) {
-                    Text(
-                        stringResource(R.string.radio_logs_endc_none),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                } else {
-                    result.endcEvents.takeLast(8).forEach {
-                        Text(it, style = MaterialTheme.typography.bodySmall, fontFamily = FontFamily.Monospace)
-                    }
-                }
-                if (result.uecap.isNotEmpty()) {
-                    Text(stringResource(R.string.radio_logs_uecap), style = MaterialTheme.typography.titleSmall)
-                    result.uecap.takeLast(4).forEach {
-                        Text(it, style = MaterialTheme.typography.bodySmall, fontFamily = FontFamily.Monospace)
-                    }
-                }
-                if (result.skipped > 0) {
-                    Text(
-                        stringResource(R.string.radio_logs_skipped, result.skipped),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
+                result.warnings.forEach {
+                    Text("• $it", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
                 }
                 OutlinedButton(
                     onClick = {
@@ -524,12 +722,12 @@ private fun RadioLogCapturePanel() {
                             putExtra(Intent.EXTRA_STREAM, result.uri)
                             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                         }
-                        context.startActivity(Intent.createChooser(intent, context.getString(R.string.radio_logs_share)))
+                        context.startActivity(Intent.createChooser(intent, context.getString(R.string.p10_run_share)))
                     },
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Icon(Icons.Filled.Share, contentDescription = null)
-                    Text(stringResource(R.string.radio_logs_share))
+                    Text(stringResource(R.string.p10_run_share))
                 }
             }
         }

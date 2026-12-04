@@ -1,5 +1,15 @@
 # Changelog
 
+### 2.3 - Fix 5G, Pixel 10 Pro XL 5G fixed, Clear Glass
+
+- New **Fix 5G on this device** button on Home: checks whether the phone tells the tower its 5G bands, then turns on VoLTE, VoNR, the LTE+ icon, LTE+ and 5G NSA + SA and installs only the modem patches the phone needs.
+- **Pixel 10 Pro XL 5G fixed.** The modem's network-to-capability table (`ap_plmn_mapping.binarypb`) had no entry for Sri Lanka, so the default profile reported no EN-DC band combinations. The new 5G band patch (`pixelims5g_uecap`) adds the country to the `IN_GEN` profile. Field-tested on Dialog n78: 5G NSA on B1 + B3 + B41 + n78, up to 535 Mbps down.
+- Manual patches: install the original carrier database fix, the 5G band patch, or both, and remove either.
+- Clear Glass redesign across the app.
+- Pixel 10 one-button 5G field run with modem DM logs, speed tests and signal samples.
+- Special thanks to Sanjana Perera (S & R Technologies and Cellular) and a new Fund this project section.
+- See the [release notes](.github/release-notes/v2.3.md).
+
 ### 2.2.10 - KernelSU late-load support
 
 - The regional modem patch now works with KernelSU late-load (temporary root) instead of refusing it ([#23](https://github.com/barrylk/Pixel-IMS-5G/issues/23)). The same verified single-file bind runs, and the app explains that the modem read the stock database at boot and that temporary root must be reapplied after each reboot.

@@ -1,10 +1,13 @@
 package dev.bluehouse.enablevolte.components
 
+import androidx.compose.foundation.background
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -15,6 +18,11 @@ import androidx.compose.ui.graphics.isSpecified
 import androidx.compose.ui.unit.dp
 import dev.bluehouse.enablevolte.ui.theme.InstrumentColors
 import dev.bluehouse.enablevolte.ui.theme.LocalInstrument
+import dev.chrisbanes.haze.HazeInputScale
+import dev.chrisbanes.haze.HazeState
+import dev.chrisbanes.haze.HazeStyle
+import dev.chrisbanes.haze.HazeTint
+import dev.chrisbanes.haze.hazeEffect
 import kotlin.math.max
 
 /** How much of the ground a pane lets through. */
@@ -27,7 +35,88 @@ enum class GlassDepth {
 
     /** A tinted pane, used for the one call to action on a screen. */
     TINTED,
+
+    /** Floating controls over a real backdrop blur: a light body so the blur shows. */
+    FLOATING,
 }
+
+/**
+ * The content layer that floating glass blurs. Null where no source is set up, for
+ * example in dialogs; floating glass then falls back to its tinted body alone.
+ */
+val LocalHazeState = staticCompositionLocalOf<HazeState?> { null }
+
+/**
+ * Glass for what floats over content: the tab bar, top-bar controls and sheets.
+ * Blurs the content underneath for real (RenderEffect, Android 12+), then adds the
+ * pane's body, highlight and rim from [liquidGlass].
+ */
+@Composable
+fun Modifier.floatingGlass(
+    shape: Shape = MaterialTheme.shapes.large,
+    @Suppress("UNUSED_PARAMETER") tint: Color = Color.Unspecified,
+    shadow: Boolean = true,
+): Modifier {
+    val inst = LocalInstrument.current
+    val haze = LocalHazeState.current
+    val ground = MaterialTheme.colorScheme.background
+    // The concept's glass: a translucent fill over a real blur, a bright 1 dp edge, a
+    // highlight along the top, a soft specular sheen and a soft drop shadow.
+    val fill = if (inst.isDark) Color(0x8C1C212A) else Color(0x94FFFFFF)
+    val edge = if (inst.isDark) Color(0x24FFFFFF) else Color(0xD9FFFFFF)
+    val highlight = if (inst.isDark) Color(0x2EFFFFFF) else Color(0xE6FFFFFF)
+    val shadowColor = if (inst.isDark) Color(0x80000000) else Color(0x3D1E2D50)
+    return this
+        .then(if (shadow) Modifier.shadow(12.dp, shape, ambientColor = shadowColor, spotColor = shadowColor) else Modifier)
+        .clip(shape)
+        .then(
+            if (haze != null) {
+                Modifier.hazeEffect(
+                    state = haze,
+                    style = HazeStyle(
+                        backgroundColor = ground,
+                        tints = listOf(HazeTint(fill)),
+                        blurRadius = 22.dp,
+                        noiseFactor = 0f,
+                    ),
+                ) {
+                    // Blur a half-size copy: the same look at a fraction of the GPU cost.
+                    inputScale = HazeInputScale.Fixed(0.5f)
+                }
+            } else {
+                Modifier.background(fill)
+            },
+        )
+        .drawWithCache {
+            val outline = shape.createOutline(size, layoutDirection, this)
+            val sheen = Brush.linearGradient(
+                0f to Color.White.copy(alpha = if (inst.isDark) 0.10f else 0.32f),
+                0.38f to Color.Transparent,
+                0.70f to Color.Transparent,
+                1f to Color.White.copy(alpha = if (inst.isDark) 0.03f else 0.10f),
+                start = Offset.Zero,
+                end = Offset(size.width * 0.35f, size.height),
+            )
+            val edgeWidth = 1.dp.toPx() * 2f
+            val top = 1.dp.toPx()
+            onDrawWithContent {
+                drawOutline(outline, sheen)
+                drawContent()
+                drawOutline(outline, edge, style = Stroke(edgeWidth))
+                drawLine(
+                    Brush.horizontalGradient(0.1f to Color.Transparent, 0.5f to highlight, 0.9f to Color.Transparent),
+                    start = Offset(0f, top * 1.5f),
+                    end = Offset(size.width, top * 1.5f),
+                    strokeWidth = top,
+                )
+            }
+        }
+}
+
+/** A calm, solid content card: no rim, no bloom. Glass is kept for what floats. */
+@Composable
+fun Modifier.calmSurface(shape: Shape = MaterialTheme.shapes.large): Modifier =
+    this.clip(shape).background(LocalInstrument.current.card, shape)
 
 /**
  * A pane of liquid glass.
@@ -104,6 +193,10 @@ private fun glassBody(inst: InstrumentColors, depth: GlassDepth, tint: Color): B
         GlassDepth.THICK -> {
             top = inst.scrim
             bottom = inst.scrim.copy(alpha = (inst.scrim.alpha - 0.08f).coerceAtLeast(0f))
+        }
+        GlassDepth.FLOATING -> {
+            top = inst.scrim.copy(alpha = inst.scrim.alpha * 0.35f)
+            bottom = inst.scrim.copy(alpha = inst.scrim.alpha * 0.2f)
         }
         GlassDepth.TINTED -> {
             val base = if (tint.isSpecified) tint else inst.glow
