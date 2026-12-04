@@ -91,6 +91,7 @@ object FieldTestReporter {
         subscription: SubscriptionInfo,
         modeLabel: String = "Standard diagnostic",
         wifiIsolation: String,
+        sampleCount: Int = SAMPLE_COUNT,
         onProgress: (Int, Int) -> Unit,
     ): FieldTestResult {
         val moder = SubscriptionModer(context, subscription.subscriptionId)
@@ -115,16 +116,16 @@ object FieldTestReporter {
         }.isSuccess
         var skippedScheduleSlots = 0
         try {
-            for (index in 0 until SAMPLE_COUNT) {
+            for (index in 0 until sampleCount) {
                 val scheduledAt = startedAt + index * SAMPLE_INTERVAL_MS
                 val beforeDelay = SystemClock.elapsedRealtime()
                 if (
                     index > 0 &&
-                    index < SAMPLE_COUNT - 1 &&
+                    index < sampleCount - 1 &&
                     beforeDelay >= scheduledAt + SAMPLE_INTERVAL_MS
                 ) {
                     skippedScheduleSlots += 1
-                    onProgress(index + 1, SAMPLE_COUNT)
+                    onProgress(index + 1, sampleCount)
                     continue
                 }
                 delay((scheduledAt - beforeDelay).coerceAtLeast(0L))
@@ -139,7 +140,7 @@ object FieldTestReporter {
                     )
                 }
                 samples += captured
-                onProgress(index + 1, SAMPLE_COUNT)
+                onProgress(index + 1, sampleCount)
             }
         } finally {
             if (callbackRegistered) {
@@ -172,6 +173,7 @@ object FieldTestReporter {
                 startedAtWall,
                 finishedAtWall,
                 skippedScheduleSlots,
+                sampleCount,
             )
         }
         val safeReport = REPORT_SENSITIVE_FIELD.replace(report) { match ->
@@ -251,6 +253,7 @@ object FieldTestReporter {
         startedAtWall: Long,
         finishedAtWall: Long,
         skippedScheduleSlots: Int,
+        plannedSamples: Int,
     ): String {
         val radios = samples.map { it.radio }
         val first = radios.first()
@@ -468,7 +471,7 @@ object FieldTestReporter {
             appendLine()
             appendLine("TWO-MINUTE OBSERVATION")
             appendLine(
-                "Samples captured: ${samples.size}/$SAMPLE_COUNT; skipped schedule slots: " +
+                "Samples captured: ${samples.size}/$plannedSamples; skipped schedule slots: " +
                     "$skippedScheduleSlots; target interval: ${SAMPLE_INTERVAL_MS / 1000}s; " +
                     "actual test window: ${(finishedAtWall - startedAtWall) / 1000.0}s",
             )

@@ -3,6 +3,9 @@ package dev.bluehouse.enablevolte.ui.theme
 import android.app.Activity
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.LocalIndication
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.LocalRippleConfiguration
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
 import androidx.compose.material3.darkColorScheme
@@ -13,7 +16,9 @@ import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
 
@@ -46,6 +51,10 @@ data class InstrumentColors(
     /** Fill for bars that content scrolls beneath, where more opacity keeps text legible. */
     val scrim: Color,
     val pools: List<Color>,
+    /** Solid fill for content cards: readings, checks and settings. */
+    val card: Color,
+    /** Divider between rows inside a card. */
+    val hairline: Color,
     val isDark: Boolean,
 )
 
@@ -67,6 +76,8 @@ private val DarkInstrument =
         shade = ShadeDark,
         scrim = ScrimDark,
         pools = listOf(PoolCyanDark, PoolVioletDark, PoolEmberDark),
+        card = Hull,
+        hairline = Color(0x99545458),
         isDark = true,
     )
 
@@ -90,6 +101,8 @@ private val LightInstrument =
         shade = ShadeLight,
         scrim = ScrimLight,
         pools = listOf(PoolCyanLight, PoolVioletLight, PoolEmberLight),
+        card = PaperHull,
+        hairline = Color(0x4A3C3C43),
         isDark = false,
     )
 
@@ -151,6 +164,9 @@ private val LightColorScheme =
  * 1.0.9 cut them to 10dp to look severe, which made panels read as boxes ruled
  * onto the page. Glass has thickness, and thickness has a radius.
  */
+/** Whole-UI scale so the concept reads at its intended size on a ~411 dp Pixel. */
+private const val UI_SCALE = 1.0f
+
 private val InstrumentShapes =
     Shapes(
         extraSmall = RoundedCornerShape(12.dp),
@@ -160,6 +176,7 @@ private val InstrumentShapes =
         extraLarge = RoundedCornerShape(32.dp),
     )
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Suppress("ktlint:standard:function-naming")
 @Composable
 fun EnableVoLTETheme(
@@ -190,12 +207,22 @@ fun EnableVoLTETheme(
         }
     }
 
-    CompositionLocalProvider(LocalInstrument provides instrument) {
+    // iOS point sizes map almost one-to-one onto a ~411 dp Pixel, so no extra scale is
+    // applied (UI_SCALE = 1); the user's own font-size setting still applies.
+    val base = LocalDensity.current
+    val scaled = Density(base.density * UI_SCALE, base.fontScale)
+    CompositionLocalProvider(LocalInstrument provides instrument, LocalDensity provides scaled) {
         MaterialTheme(
             colorScheme = colorScheme,
             typography = Typography,
             shapes = InstrumentShapes,
-            content = content,
-        )
+        ) {
+            // iOS tap feel everywhere: a grey highlight instead of Android's ripple.
+            CompositionLocalProvider(
+                LocalIndication provides IosHighlight(if (darkTheme) Color(0xFF3A3A3C).copy(alpha = 0.55f) else Color(0xFFD1D1D6).copy(alpha = 0.55f)),
+                LocalRippleConfiguration provides null,
+                content = content,
+            )
+        }
     }
 }

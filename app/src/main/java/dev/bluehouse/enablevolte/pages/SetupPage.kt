@@ -9,6 +9,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavController
 import dev.bluehouse.enablevolte.*
 import dev.bluehouse.enablevolte.components.RegionalPatchCard
+import dev.bluehouse.enablevolte.components.FiveGFixCard
 
 /** Opening page: the same reading surfaces and glass controls as the live monitor. */
 @Composable
@@ -23,6 +24,24 @@ fun SetupPage(subscriptions: List<SubscriptionInfo>, navController: NavControlle
             factory = SetupViewModel.factory(context.applicationContext as Application, it.subscriptionId))
     }
     val ui = setupVm?.state?.collectAsState()?.value ?: SetupState(loading = false)
+    val plmnOf: (SubscriptionInfo) -> String? = { sub ->
+        val mcc = sub.mccString
+        val mnc = sub.mncString
+        if (mcc.isNullOrBlank() || mnc.isNullOrBlank()) null else mcc + mnc
+    }
+    val allPlmns = subscriptions.mapNotNull(plmnOf).distinct()
+    val fixVm: FiveGFixViewModel? = subscription?.let {
+        viewModel(key = "fix5g-${it.subscriptionId}-${plmnOf(it)}",
+            factory = FiveGFixViewModel.factory(context.applicationContext as Application, it.subscriptionId, plmnOf(it), allPlmns))
+    }
+    val fixUi = fixVm?.state?.collectAsState()?.value
+    LaunchedEffect(fixUi?.busy) {
+        // A finished fix changes the setup checks and the patch card below.
+        if (fixUi != null && fixUi.busy == null && fixUi.outcome.isNotEmpty()) {
+            setupVm?.refresh()
+            patchVm?.refresh()
+        }
+    }
     var seenPatch by remember(subscription?.subscriptionId) { mutableStateOf<RegionalModemPatchStatus?>(null) }
     LaunchedEffect(patchUi?.status) {
         val current = patchUi?.status ?: return@LaunchedEffect
@@ -36,7 +55,7 @@ fun SetupPage(subscriptions: List<SubscriptionInfo>, navController: NavControlle
         ui = ui,
         accessMode = if (PrivilegeManager.activeMode == PrivilegeMode.ROOT) "Root" else "Shizuku",
         onSelectSim = { selectedId = it },
-        onRefresh = { setupVm?.refresh(); patchVm?.refresh() },
+        onRefresh = { setupVm?.refresh(); patchVm?.refresh(); fixVm?.refresh() },
         onNavigate = { navController.navigate(it) },
         onDismissNote = { setupVm?.dismissNote() },
         onFix = { check ->
@@ -47,10 +66,13 @@ fun SetupPage(subscriptions: List<SubscriptionInfo>, navController: NavControlle
                 else -> setupVm?.applyFix(check.fix)
             }
         },
-        patchContent = {
-            patchVm?.let {
-                RegionalPatchCard(it, compactWhenActive = false, liquidStyle = true, detailsAlwaysVisible = true)
+        fixContent = fixVm?.let { vm ->
+            {
+                FiveGFixCard(vm, subscription?.carrierName?.toString().orEmpty())
             }
+        },
+        patchContent = patchVm?.let { vm ->
+            { RegionalPatchCard(vm, compactWhenActive = false, liquidStyle = true, detailsAlwaysVisible = true) }
         },
     )
 }

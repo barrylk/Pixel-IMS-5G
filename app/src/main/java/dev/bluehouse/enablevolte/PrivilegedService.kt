@@ -235,8 +235,64 @@ class PrivilegedService : RootService() {
                 Log.e(TAG, "Unable to configure IMS status-bar monitor", it)
             }.getOrDefault(false)
 
-        override fun captureRadioLogs(output: ParcelFileDescriptor, redact: Boolean): String =
-            runCatching { writeRadioLogArchive(output, redact) }
+        override fun getModemLoggingStatus(): String =
+            runCatching { modemLoggingStatus().toString() }
+                .getOrElse { JSONObject().put("ok", false).put("state", "UNSUPPORTED").put("message", it.message).toString() }
+
+        override fun setModemLogging(enable: Boolean): String =
+            runCatching { switchModemLogging(enable).toString() }
+                .getOrElse {
+                    Log.e(TAG, "Modem logging switch failed", it)
+                    JSONObject().put("ok", false).put("state", "UNSUPPORTED").put("message", it.message).toString()
+                }
+
+        override fun cycleAirplaneMode(offSeconds: Int): String =
+            runCatching { airplaneCycle(offSeconds.coerceIn(3, 30)).toString() }
+                .getOrElse {
+                    Log.e(TAG, "Airplane-mode cycle failed", it)
+                    // Never leave the phone offline because the cycle threw half way.
+                    runCommand(CMD, "connectivity", "airplane-mode", "disable")
+                    JSONObject().put("ok", false).put("message", it.message ?: "Airplane-mode cycle failed.").toString()
+                }
+
+        override fun getCapabilityPatchStatus(simPlmns: String): String =
+            runCatching { capabilityPatchStatus(parsePlmns(simPlmns)).toString() }
+                .getOrElse {
+                    Log.e(TAG, "Capability check failed", it)
+                    JSONObject().put("message", it.message ?: "The capability table could not be read.").toString()
+                }
+
+        override fun installCapabilityPatch(mccs: String, simPlmns: String): String =
+            runCatching { installCapabilityModule(mccs.split(',').map { it.trim() }.filter { it.isNotEmpty() }, parsePlmns(simPlmns)) }
+                .getOrElse {
+                    Log.e(TAG, "Capability patch installation failed", it)
+                    capabilityPatchStatus(parsePlmns(simPlmns), message = it.message ?: "Capability patch installation failed.").toString()
+                }
+
+        override fun scheduleCapabilityPatchRemoval(simPlmns: String): String =
+            runCatching {
+                val moduleDir = File(CAPABILITY_MODULE_DIR)
+                check(moduleDir.isDirectory) { "The 5G band capability patch is not installed." }
+                File(moduleDir, "remove").apply {
+                    check(createNewFile() || isFile) { "Unable to create the module removal marker." }
+                }
+                capabilityPatchStatus(
+                    parsePlmns(simPlmns),
+                    rebootRequired = true,
+                    message = "Removal scheduled. Reboot to restore the stock capability table.",
+                ).toString()
+            }.getOrElse {
+                Log.e(TAG, "Unable to schedule capability patch removal", it)
+                capabilityPatchStatus(parsePlmns(simPlmns), message = it.message ?: "Unable to schedule removal.").toString()
+            }
+
+        override fun captureRadioLogs(
+            output: ParcelFileDescriptor,
+            redact: Boolean,
+            includeModem: Boolean,
+            modemSinceMs: Long,
+        ): String =
+            runCatching { writeRadioLogArchive(output, redact, includeModem, modemSinceMs) }
                 .getOrElse {
                     Log.e(TAG, "Radio log capture failed", it)
                     runCatching { output.close() }
@@ -559,7 +615,15 @@ class PrivilegedService : RootService() {
          * says so. With [redact], text is passed through [RadioLogDigest.redact] and binary
          * RIL files, which cannot be redacted, are listed as skipped instead of copied.
          */
-        private fun writeRadioLogArchive(output: ParcelFileDescriptor, redact: Boolean): String {
+        private fun writeRadioLogArchive(
+            output: ParcelFileDescriptor,
+            redact: Boolean,
+            includeModem: Boolean,
+            modemSinceMs: Long = 0L,
+        ): String {
+            var modemFileCount = 0
+            var modemBytes = 0L
+            val modemLogging = modemLoggingStatus()
             val files = JSONArray()
             val skipped = JSONArray()
             val endcEvents = mutableListOf<String>()
@@ -636,6 +700,45 @@ class PrivilegedService : RootService() {
                 putText("telephony-registry.txt", runCommand("/system/bin/dumpsys", "telephony.registry").output)
                 put("radio-properties.txt", extractRadioProperties(runCommand("/system/bin/getprop").output).toByteArray(), true)
 
+                // Shannon DM logs, only when asked: binary, unredactable, decoded offline (scat).
+                // The live directory holds the file being recorded (often still 0 bytes: dmd
+                // buffers in memory); finished files are moved to the logger's log_path.
+                // [modemSinceMs] keeps only files touched since then, so one run's capture
+                // does not carry every older recording.
+                if (includeModem) {
+                    modemLogDirectories().flatMap { dir ->
+                        radioFiles(dir, maxDepth = 3, allowedRoot = VENDOR_DATA_ROOT, limit = MODEM_LOG_FILE_COUNT_LIMIT)
+                            .filter { it.lastModified() >= modemSinceMs && it.length() > 0 }
+                            .map { dir to it }
+                    }
+                        .forEach { (modemDir, file) ->
+                            val name = "modem-dm/${modemDir.name}/${file.relativeTo(modemDir).path}"
+                            // The logger may still be appending: copy the length seen now.
+                            val length = file.length()
+                            when {
+                                length > MODEM_LOG_FILE_LIMIT -> skip(name, "modem log larger than 128 MB")
+                                modemBytes + length > MODEM_LOG_TOTAL_LIMIT -> skip(name, "modem log size limit reached")
+                                else -> {
+                                    zip.putNextEntry(ZipEntry(name))
+                                    file.inputStream().use { input ->
+                                        val buffer = ByteArray(64 * 1024)
+                                        var left = length
+                                        while (left > 0) {
+                                            val n = input.read(buffer, 0, minOf(buffer.size.toLong(), left).toInt())
+                                            if (n < 0) break
+                                            zip.write(buffer, 0, n)
+                                            left -= n
+                                        }
+                                    }
+                                    zip.closeEntry()
+                                    modemFileCount++
+                                    modemBytes += length
+                                    files.put(JSONObject().put("name", name).put("bytes", length).put("redacted", false))
+                                }
+                            }
+                        }
+                }
+
                 val events = endcEvents.distinct().takeLast(60).map { if (redact) RadioLogDigest.redact(it) else it }
                 val summary = buildString {
                     appendLine("Pixel IMS 5G radio log capture")
@@ -660,6 +763,16 @@ class PrivilegedService : RootService() {
                         },
                     )
                     appendLine()
+                    appendLine("Modem diagnostic (DM) logging: ${modemLogging.optString("state")} at ${modemLogging.optString("directory")}")
+                    appendLine(
+                        if (includeModem) {
+                            "  $modemFileCount modem log file(s), ${modemBytes / 1024} KiB, in modem-dm/. " +
+                                "NOT redacted: they contain subscriber identifiers. Decode offline (for example with scat)."
+                        } else {
+                            "  Not included in this capture."
+                        },
+                    )
+                    appendLine()
                     appendLine("5G / EN-DC timeline (changes only, newest last):")
                     if (events.isEmpty()) appendLine("  none found") else events.forEach { appendLine("  $it") }
                     appendLine()
@@ -680,7 +793,10 @@ class PrivilegedService : RootService() {
                 return JSONObject()
                     .put("ok", true)
                     .put("message", "Captured ${files.length()} file(s).")
-                    .put("bytes", total)
+                    .put("bytes", total + modemBytes)
+                    .put("modemFiles", modemFileCount)
+                    .put("modemBytes", modemBytes)
+                    .put("modemState", modemLogging.optString("state"))
                     .put("rilFiles", rilFileCount)
                     .put("rilDirectory", rilDir.path)
                     .put("files", files)
@@ -692,6 +808,114 @@ class PrivilegedService : RootService() {
             }
         }
 
+        private fun prop(name: String): String = runCommand("/system/bin/getprop", name).output.trim()
+
+        private fun vendorDirOrNull(path: String): File? {
+            if (path.isBlank()) return null
+            val canonical = runCatching { File(path).canonicalPath }.getOrNull() ?: return null
+            return if (canonical.startsWith("$VENDOR_DATA_ROOT/")) File(canonical) else null
+        }
+
+        /** Where dmd records live (the file stays 0 bytes until a block is flushed), inside /data/vendor. */
+        private fun modemLogDirectory(): File =
+            vendorDirOrNull(prop(MODEM_LOG_LOCATION_PROP)) ?: File(DEFAULT_MODEM_LOG_DIR)
+
+        /**
+         * Where finished recordings go. On Pixel 10 (verified 2026-12-02) dmd keeps the log in
+         * memory and, when logging stops or restarts, moves the completed file from the live
+         * directory to `vendor.sys.modem.logging.log_path` (/data/vendor/radio/logs/always-on).
+         */
+        private fun finishedModemLogDirectory(): File =
+            vendorDirOrNull(prop(MODEM_LOG_PATH_PROP)) ?: File(DEFAULT_FINISHED_MODEM_LOG_DIR)
+
+        private fun modemLogDirectories(): List<File> =
+            listOf(finishedModemLogDirectory(), modemLogDirectory()).distinctBy { it.path }
+
+        /** Root-only airplane-mode off/on so the modem re-attaches and resends its capability report. */
+        private fun airplaneCycle(offSeconds: Int): JSONObject {
+            val before = runCommand(SETTINGS, "get", "global", "airplane_mode_on").output.trim()
+            if (before == "1") {
+                return JSONObject().put("ok", false).put("message", "Airplane mode is already on; leaving it alone.")
+            }
+            val on = runCommand(CMD, "connectivity", "airplane-mode", "enable")
+            check(on.exitCode == 0) { "Airplane mode could not be turned on: ${on.output.trim().take(200)}" }
+            val startedAt = System.currentTimeMillis()
+            try {
+                Thread.sleep(offSeconds * 1000L)
+            } finally {
+                runCommand(CMD, "connectivity", "airplane-mode", "disable")
+            }
+            val after = runCommand(SETTINGS, "get", "global", "airplane_mode_on").output.trim()
+            val ok = after != "1"
+            return JSONObject()
+                .put("ok", ok)
+                .put("offMs", System.currentTimeMillis() - startedAt)
+                .put("message", if (ok) "Airplane mode cycled for ${offSeconds}s." else "Airplane mode is still on; turn it off by hand.")
+        }
+
+        /**
+         * Shannon DM logging as the vendor properties and the log directory show it. Reads only;
+         * the file listing gives the size the next capture would include.
+         */
+        private fun modemLoggingStatus(): JSONObject {
+            val persist = prop(MODEM_LOGGING_PERSIST_PROP)
+            val live = prop("vendor.sys.modem.logging.enable")
+            val status = prop("vendor.sys.modem.logging.status")
+            val location = prop(MODEM_LOG_LOCATION_PROP)
+            val state = RadioLogDigest.modemLoggingState(persist, live, status, location)
+            val dir = finishedModemLogDirectory()
+            val logs = modemLogDirectories().flatMap {
+                radioFiles(it, maxDepth = 3, allowedRoot = VENDOR_DATA_ROOT, limit = MODEM_LOG_FILE_COUNT_LIMIT)
+            }
+            val newestFinished = radioFiles(dir, maxDepth = 3, allowedRoot = VENDOR_DATA_ROOT, limit = MODEM_LOG_FILE_COUNT_LIMIT)
+                .firstOrNull()
+            return JSONObject()
+                .put("liveDirectory", modemLogDirectory().path)
+                .put("latestModified", newestFinished?.lastModified() ?: 0L)
+                .put("latestBytes", newestFinished?.length() ?: 0L)
+                .put("ok", state != RadioLogDigest.ModemLoggingState.UNSUPPORTED)
+                .put("state", state.name)
+                .put("requested", persist)
+                .put("live", live)
+                .put("status", status)
+                .put("directory", dir.path)
+                .put("ringBuffers", prop("persist.vendor.sys.modem.logging.br_num"))
+                .put("files", logs.size)
+                .put("bytes", logs.sumOf { it.length() })
+        }
+
+        /**
+         * Flips only `persist.vendor.sys.modem.logging.enable`, the switch the vendor init
+         * watches, then waits briefly for the logger to report back. Nothing else is written;
+         * if the logger does not start, the result says so instead of assuming it did.
+         */
+        private fun switchModemLogging(enable: Boolean): JSONObject {
+            val before = modemLoggingStatus()
+            if (before.getString("state") == RadioLogDigest.ModemLoggingState.UNSUPPORTED.name) {
+                return before.put("ok", false).put("message", "This build does not expose Shannon modem logging properties.")
+            }
+            val set = runCommand("/system/bin/setprop", MODEM_LOGGING_PERSIST_PROP, enable.toString())
+            if (set.exitCode != 0) {
+                return before.put("ok", false).put("message", "setprop was refused: ${set.output.trim().take(200)}")
+            }
+            val target = if (enable) RadioLogDigest.ModemLoggingState.RUNNING else RadioLogDigest.ModemLoggingState.OFF
+            var now = modemLoggingStatus()
+            val deadline = System.currentTimeMillis() + MODEM_LOGGING_SETTLE_MS
+            while (now.getString("state") != target.name && System.currentTimeMillis() < deadline) {
+                Thread.sleep(500)
+                now = modemLoggingStatus()
+            }
+            val reached = now.getString("state") == target.name
+            val message = when {
+                reached && enable -> "Modem logging is running."
+                reached -> "Modem logging is off."
+                enable -> "Requested, but the vendor logger has not reported running yet. Check again in a minute; " +
+                    "if it stays this way, this build ignores the switch."
+                else -> "Requested off, but the vendor logger still reports running."
+            }
+            return now.put("ok", reached).put("message", message)
+        }
+
         /** The RIL's configured log directory, accepted only inside /data/vendor/radio. */
         private fun radioLogDirectory(): File {
             val configured = runCommand("/system/bin/getprop", "persist.vendor.ril.log.base_dir").output.trim()
@@ -701,15 +925,20 @@ class PrivilegedService : RootService() {
         }
 
         /** Regular files under [root], newest first, never following symlinks out of it. */
-        private fun radioFiles(root: File, maxDepth: Int = 3): List<File> {
+        private fun radioFiles(
+            root: File,
+            maxDepth: Int = 3,
+            allowedRoot: String = RADIO_DATA_ROOT,
+            limit: Int = RADIO_LOG_FILE_COUNT_LIMIT,
+        ): List<File> {
             val base = runCatching { root.canonicalFile }.getOrNull() ?: return emptyList()
-            if (!base.isDirectory || !base.path.startsWith("$RADIO_DATA_ROOT/")) return emptyList()
+            if (!base.isDirectory || !base.path.startsWith("$allowedRoot/")) return emptyList()
             return base.walkTopDown()
                 .maxDepth(maxDepth)
                 .filter { it.isFile && !java.nio.file.Files.isSymbolicLink(it.toPath()) }
                 .filter { runCatching { it.canonicalPath.startsWith(base.path + "/") }.getOrDefault(false) }
                 .sortedByDescending { it.lastModified() }
-                .take(RADIO_LOG_FILE_COUNT_LIMIT)
+                .take(limit)
                 .toList()
         }
 
@@ -846,7 +1075,7 @@ class PrivilegedService : RootService() {
                     "Unable to preserve the live database SELinux label; no module was activated."
                 }
             } else {
-                applyRegionalOverlayLabels(pendingModule.path, copyLabel)
+                applyRegionalOverlayLabels(pendingModule.path, copyLabel = copyLabel)
             }
 
             val moduleDir = File(REGIONAL_MODULE_DIR)
@@ -864,6 +1093,183 @@ class PrivilegedService : RootService() {
                 } else {
                     "Validated systemless modem patch installed. Reboot to load it."
                 },
+            ).toString()
+        }
+
+        private fun parsePlmns(csv: String): List<Pair<String, String>> =
+            csv.split(',').map { it.trim() }
+                .filter { it.length in 5..6 && it.all(Char::isDigit) }
+                .distinct()
+                .map { it.substring(0, 3) to it.substring(3) }
+
+        /** Lets this root service read vendor firmware files, as the regional patch does. */
+        private fun allowVendorFirmwareRead(manager: ModuleManager) {
+            val rule = "allow ${currentSelinuxDomain() ?: manager.defaultDomain} vendor_fw_file file { getattr open read map }"
+            val applied = when (manager) {
+                ModuleManager.KERNELSU -> runCommand(KSUD, "sepolicy", "patch", rule).exitCode == 0
+                else -> findExecutable(MAGISK_POLICY_CANDIDATES)?.let { runCommand(it, "--live", rule).exitCode == 0 } == true
+            }
+            if (!applied) Log.w(TAG, "Live SELinux read rule not applied for ${manager.label}")
+        }
+
+        private fun ByteArray.sha256(): String =
+            MessageDigest.getInstance("SHA-256").digest(this).joinToString("") { "%02x".format(it) }
+
+        /**
+         * Which capability profile the modem gives each SIM's network. A network the table does
+         * not list falls back to the platform default; on the Pixel 10 that default reports no
+         * EN-DC 5G bands, so the tower never offers 5G. Phones without the table build their
+         * capability report themselves.
+         */
+        private fun capabilityPatchStatus(
+            sims: List<Pair<String, String>>,
+            rebootRequired: Boolean? = null,
+            message: String? = null,
+        ): JSONObject {
+            val device = Build.DEVICE.lowercase()
+            val table = File(CAPABILITY_TABLE)
+            val manager = detectModuleManager()
+            if (manager != null && table.exists() && !table.canRead()) allowVendorFirmwareRead(manager)
+            val liveBytes = runCatching { table.readBytes() }.getOrNull()
+            val module = File(CAPABILITY_MODULE_DIR)
+            val method = File(module, "mount_method").readSmallText()
+            val patchedSha = File(module, "patched.sha256").readSmallText()
+            val active = liveBytes != null && patchedSha.isNotBlank() && liveBytes.sha256().equals(patchedSha, ignoreCase = true)
+            val stockCopy = File(module, "stock.binarypb")
+            val stockBytes = if (active && stockCopy.isFile) runCatching { stockCopy.readBytes() }.getOrNull() else liveBytes
+            val liveEntries = liveBytes?.let { runCatching { UeCapabilityMap.parse(it) }.getOrNull() }
+            val stockEntries = stockBytes?.let { runCatching { UeCapabilityMap.parse(it) }.getOrNull() }
+            val installed = File(module, "files/ap_plmn_mapping.binarypb").isFile ||
+                File(module, "system/vendor/firmware/uecapconfig/ap_plmn_mapping.binarypb").isFile
+            val removalPending = File(module, "remove").isFile
+            val pendingReboot = File(module, ".pending_reboot").isFile
+            val simArray = JSONArray()
+            sims.forEach { (mcc, mnc) ->
+                simArray.put(
+                    JSONObject()
+                        .put("plmn", mcc + mnc)
+                        .put("stockProfile", stockEntries?.let { UeCapabilityMap.profileFor(it, mcc, mnc)?.name }.orEmpty())
+                        .put("liveProfile", liveEntries?.let { UeCapabilityMap.profileFor(it, mcc, mnc)?.name }.orEmpty()),
+                )
+            }
+            val defaultMessage = when {
+                !table.exists() -> "This phone has no network-to-capability table; its modem reports its 5G bands itself."
+                liveEntries == null -> "The capability table could not be read."
+                removalPending -> "Removal is scheduled. Reboot to restore the stock capability table."
+                pendingReboot -> "Capability patch installed. Reboot so the modem reads it."
+                active -> "The 5G band capability patch is mounted."
+                installed -> "The capability patch is installed but not mounted. Boot result: " +
+                    File(module, "bind.status").readSmallText().ifBlank { "none" } + "."
+                else -> "Capability table read."
+            }
+            return JSONObject()
+                .put("supported", device in TENSOR_DEVICES && liveEntries != null)
+                .put("tablePresent", table.exists())
+                .put("tableReadable", liveEntries != null)
+                .put("managerAvailable", manager != null)
+                .put("rootManager", manager?.label.orEmpty())
+                .put("installed", installed)
+                .put("active", active)
+                .put("mountMethod", method)
+                .put("bootMountStatus", File(module, "bind.status").readSmallText())
+                .put("removalPending", removalPending)
+                .put("rebootRequired", rebootRequired ?: (pendingReboot || removalPending))
+                .put("patchedMccs", File(module, "mccs").readSmallText())
+                .put("targetProfileAvailable", liveEntries?.any { it.name == UeCapabilityMap.TARGET_PROFILE } == true)
+                .put("device", device)
+                .put("sims", simArray)
+                .put("message", message ?: defaultMessage)
+        }
+
+        private fun installCapabilityModule(mccs: List<String>, sims: List<Pair<String, String>>): String {
+            val device = Build.DEVICE.lowercase()
+            check(device in TENSOR_DEVICES) { "Unsupported device '$device'. This patch is limited to known Google Tensor Pixels." }
+            check(mccs.isNotEmpty() && mccs.all { it.length == 3 && it.all(Char::isDigit) }) { "No valid country code was given." }
+            val manager = detectModuleManager()
+                ?: error("No module manager (Magisk, KernelSU or APatch) was detected. The capability patch needs one.")
+            val table = File(CAPABILITY_TABLE)
+            check(table.isFile) {
+                "This phone has no network-to-capability table, so its modem already reports its own 5G bands. This patch is not needed."
+            }
+            allowVendorFirmwareRead(manager)
+            check(table.canRead()) { "SELinux refused read access to the capability table under ${manager.label}." }
+
+            val module = File(CAPABILITY_MODULE_DIR)
+            val liveBytes = table.readBytes()
+            val oursActive = File(module, "patched.sha256").readSmallText().let { it.isNotBlank() && it.equals(liveBytes.sha256(), true) }
+            val savedStock = File(module, "stock.binarypb")
+            // When our patch is mounted the live file is the patched one; rebuild from the saved stock table.
+            val stock = if (oursActive && savedStock.isFile) savedStock.readBytes() else liveBytes
+            val patched = UeCapabilityMap.withCountries(stock, mccs)
+            val singleFileMount = manager == ModuleManager.KERNELSU
+
+            val pending = File("$CAPABILITY_MODULE_DIR.new").apply {
+                deleteRecursively()
+                check(mkdirs()) { "Unable to create the module staging directory." }
+            }
+            File(pending, "module.prop").writeText(
+                """
+                id=pixelims5g_uecap
+                name=Pixel IMS 5G Band Capability
+                version=1
+                versionCode=1
+                author=Nadeeja Nirmala
+                description=Systemless, reversible: lists ${mccs.joinToString(",")} under the ${UeCapabilityMap.TARGET_PROFILE} 5G capability profile so the modem reports its 5G bands.
+                """.trimIndent() + "\n",
+            )
+            File(pending, "service.sh").writeText("#!/system/bin/sh\nrm -f $CAPABILITY_MODULE_DIR/.pending_reboot\n")
+            File(pending, ".pending_reboot").writeText("")
+            File(pending, "source.sha256").writeText("${stock.sha256()}\n")
+            File(pending, "patched.sha256").writeText("${patched.sha256()}\n")
+            File(pending, "mccs").writeText(mccs.joinToString(",") + "\n")
+            File(pending, "stock.binarypb").writeBytes(stock)
+            if (singleFileMount) {
+                File(pending, "skip_mount").writeText("")
+                File(pending, "mount_method").writeText("single-file-bind\n")
+                val bootScript = File(pending, "post-fs-data.sh")
+                bootScript.writeText(regionalSingleFileBootScript(CAPABILITY_TABLE, "ap_plmn_mapping.binarypb"))
+                check(runCommand("/system/bin/chmod", "0755", bootScript.path).exitCode == 0) {
+                    "Unable to make the single-file boot mount executable."
+                }
+            }
+            val target = File(
+                pending,
+                if (singleFileMount) "files/ap_plmn_mapping.binarypb" else "system/vendor/firmware/uecapconfig/ap_plmn_mapping.binarypb",
+            ).apply {
+                check(parentFile?.mkdirs() == true || parentFile?.isDirectory == true) { "Unable to create the module file tree." }
+            }
+            target.writeBytes(patched)
+            if (manager == ModuleManager.MAGISK) {
+                check(runCommand("/system/bin/chcon", "-R", "u:object_r:magisk_file:s0", pending.path).exitCode == 0) {
+                    "Unable to assign the Magisk module SELinux label."
+                }
+            }
+            check(runCommand("/system/bin/chmod", "0755", File(pending, "service.sh").path).exitCode == 0) {
+                "Unable to make the module boot service executable."
+            }
+            check(runCommand("/system/bin/chmod", "0644", target.path).exitCode == 0) { "Unable to set the table's permissions." }
+            val copyLabel: (String, String) -> Boolean = { reference, stagedPath ->
+                val context = readFileSelinuxContext(reference)
+                context != null &&
+                    runCommand("/system/bin/chcon", context, stagedPath).exitCode == 0 &&
+                    readFileSelinuxContext(stagedPath) == context
+            }
+            if (singleFileMount) {
+                check(copyLabel(CAPABILITY_TABLE, target.path)) {
+                    "Unable to preserve the live table's SELinux label; no module was activated."
+                }
+            } else {
+                applyRegionalOverlayLabels(pending.path, capabilityOverlayLabelPaths, copyLabel = copyLabel)
+            }
+            if (module.exists()) {
+                check(module.canonicalPath == CAPABILITY_MODULE_DIR) { "Unsafe module target path." }
+                check(module.deleteRecursively()) { "Unable to replace the previous capability patch." }
+            }
+            check(pending.renameTo(module)) { "Unable to activate the staged module." }
+            return capabilityPatchStatus(
+                sims,
+                rebootRequired = true,
+                message = "5G band capability patch installed for ${mccs.joinToString(", ")}. Reboot so the modem reads it.",
             ).toString()
         }
 
@@ -1097,6 +1503,8 @@ class PrivilegedService : RootService() {
 
         private const val REGIONAL_SOURCE_DB = "/vendor/firmware/carrierconfig/cfg.db"
         private const val REGIONAL_MODULE_DIR = "/data/adb/modules/pixelims5g_region"
+        private const val CAPABILITY_TABLE = "/vendor/firmware/uecapconfig/ap_plmn_mapping.binarypb"
+        private const val CAPABILITY_MODULE_DIR = "/data/adb/modules/pixelims5g_uecap"
         private const val KERNELSU_METAMODULE = "/data/adb/metamodule"
         private val MAGISK_CANDIDATES = listOf(
             "/system_ext/bin/magisk",
@@ -1116,6 +1524,20 @@ class PrivilegedService : RootService() {
         private const val RADIO_LOG_FILE_LIMIT = 16 * 1024 * 1024
         private const val RADIO_LOG_TOTAL_LIMIT = 64L * 1024 * 1024
         private const val RADIO_LOG_FILE_COUNT_LIMIT = 40
+        private const val VENDOR_DATA_ROOT = "/data/vendor"
+        private const val DEFAULT_MODEM_LOG_DIR = "$VENDOR_DATA_ROOT/slog"
+        private const val DEFAULT_FINISHED_MODEM_LOG_DIR = "$VENDOR_DATA_ROOT/radio/logs/always-on"
+        private const val MODEM_LOG_LOCATION_PROP = "ro.vendor.sys.modem.logging.loc"
+        private const val MODEM_LOG_PATH_PROP = "vendor.sys.modem.logging.log_path"
+        private const val CMD = "/system/bin/cmd"
+        private const val SETTINGS = "/system/bin/settings"
+        private const val MODEM_LOGGING_PERSIST_PROP = "persist.vendor.sys.modem.logging.enable"
+        private const val MODEM_LOGGING_SETTLE_MS = 8_000L
+        private const val MODEM_LOG_FILE_COUNT_LIMIT = 60
+
+        // Binary DM logs are copied whole (a cut file does not decode); larger ones are skipped.
+        private const val MODEM_LOG_FILE_LIMIT = 128L * 1024 * 1024
+        private const val MODEM_LOG_TOTAL_LIMIT = 512L * 1024 * 1024
         private const val KSUD = "/data/adb/ksud"
         private const val APD = "/data/adb/apd"
         private val TENSOR_DEVICES = setOf(

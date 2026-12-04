@@ -173,6 +173,8 @@ fun About() {
             Text(" ${stringResource(R.string.report_bug)}")
         }
 
+        SupportSections()
+
         HeaderText(stringResource(R.string.updates))
         ClickablePropertyView(label = stringResource(R.string.installed_version), value = BuildConfig.VERSION_NAME)
         currentChangelog?.let {

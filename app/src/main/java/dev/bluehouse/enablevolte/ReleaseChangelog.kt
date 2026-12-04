@@ -21,6 +21,42 @@ data class InstalledChangelog(
 object ReleaseChangelogCatalog {
     fun forVersion(version: String): InstalledChangelog? =
         when (version.removePrefix("v")) {
+            "2.3" ->
+                InstalledChangelog(
+                    version = "2.3",
+                    items = listOf(
+                        ChangelogItem(
+                            title = "Fix 5G on this device",
+                            detail = "One button on Home first checks whether this phone tells the tower it has 5G bands, then turns on VoLTE, VoNR, the LTE+ icon, LTE+ and 5G NSA + SA and installs only the modem patches this phone needs.",
+                            tone = ChangelogTone.FEATURE,
+                        ),
+                        ChangelogItem(
+                            title = "Pixel 10 Pro XL 5G fixed",
+                            detail = "The Pixel 10 hid its 5G bands from Sri Lankan networks because the modem's capability table had no entry for them. The new 5G band patch adds the country to a 5G profile. Field-tested on Dialog n78: 5G NSA with B1 + B3 + B41 + n78, up to 535 Mbps.",
+                            tone = ChangelogTone.IMPORTANT,
+                        ),
+                        ChangelogItem(
+                            title = "Manual patches",
+                            detail = "Install the original carrier database fix, the new 5G band patch, or both, and remove either one. Both are systemless and need a reboot.",
+                            tone = ChangelogTone.FEATURE,
+                        ),
+                        ChangelogItem(
+                            title = "Clear Glass design",
+                            detail = "A new iOS-style look across the app: Inter type, system colours, inset grouped lists and native-feeling controls.",
+                            tone = ChangelogTone.IMPROVEMENT,
+                        ),
+                        ChangelogItem(
+                            title = "Pixel 10 one-button field run",
+                            detail = "Field Test can run a 5-minute 5G test on a Pixel 10 with modem logs, speed tests and signal samples, saved to one ZIP.",
+                            tone = ChangelogTone.FEATURE,
+                        ),
+                        ChangelogItem(
+                            title = "Thank you, and fund this project",
+                            detail = "Special thanks to Sanjana Perera of S & R Technologies and Cellular for lending his Pixel 10 Pro XL. A Fund this project section with LankaQR is in About.",
+                            tone = ChangelogTone.IMPROVEMENT,
+                        ),
+                    ),
+                )
             "2.2.9" ->
                 InstalledChangelog(
                     version = "2.2.9",

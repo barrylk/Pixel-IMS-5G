@@ -25,6 +25,7 @@ import android.telephony.CellIdentityNr
 import android.telephony.CellInfoLte
 import android.telephony.CellInfoNr
 import android.telephony.CellInfo
+import android.telephony.CellSignalStrengthLte
 import android.telephony.CellSignalStrengthNr
 import android.telephony.ICellInfoCallback
 import android.telephony.NetworkRegistrationInfo
@@ -212,6 +213,17 @@ class CarrierModer(
         )
         power.reboot(false, "Pixel IMS 5G restore", false)
     }
+
+    /** Reboots so the modem reloads its firmware files; only called after the user confirms. */
+    fun reboot(reason: String) {
+        val power = IPowerManager.Stub.asInterface(
+            PrivilegeManager.wrapService(
+                Context.POWER_SERVICE,
+                ServiceManager.getService(Context.POWER_SERVICE),
+            ),
+        )
+        power.reboot(false, reason, false)
+    }
 }
 
 class SubscriptionModer(
@@ -362,6 +374,50 @@ class SubscriptionModer(
         val applied = isVoLteConfigEnabled && (caEnabled != false || caRequested != false)
         prefs.edit().putBoolean(EASY_MODE_PREFIX + subscriptionId, applied).apply()
         return EasyModeResult(applied, caEnabled)
+    }
+
+    data class FiveGSettingsResult(
+        val volte: Boolean,
+        val vonr: Boolean?,
+        val nrModes: Boolean,
+        val ltePlusIcon: Boolean,
+        val lteCa: Boolean?,
+    )
+
+    /**
+     * The Android half of "Fix 5G": VoLTE, VoNR, the LTE+ icon, LTE carrier aggregation and
+     * 5G NSA + SA. Bands and the network-type preference are left as they are. Undo restores
+     * the previous state from the snapshot.
+     */
+    suspend fun applyFiveGSettings(): FiveGSettingsResult {
+        saveChangeSnapshot("Fix 5G: carrier settings")
+        val vonrSupported = android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.UPSIDE_DOWN_CAKE
+        publishBundle {
+            it.putBoolean(CarrierConfigManager.KEY_CARRIER_VOLTE_AVAILABLE_BOOL, true)
+            it.putBoolean(CarrierConfigManager.KEY_EDITABLE_ENHANCED_4G_LTE_BOOL, true)
+            it.putBoolean(CarrierConfigManager.KEY_ENHANCED_4G_LTE_ON_BY_DEFAULT_BOOL, true)
+            it.putBoolean(CarrierConfigManager.KEY_HIDE_ENHANCED_4G_LTE_BOOL, false)
+            it.putBoolean(CarrierConfigManager.KEY_HIDE_LTE_PLUS_DATA_ICON_BOOL, false)
+            it.putBoolean(CarrierConfigManager.KEY_SHOW_4G_FOR_LTE_DATA_ICON_BOOL, false)
+            if (vonrSupported) {
+                it.putBoolean(CarrierConfigManager.KEY_VONR_ENABLED_BOOL, true)
+                it.putBoolean(CarrierConfigManager.KEY_VONR_SETTING_VISIBILITY_BOOL, true)
+            }
+            it.putIntArray(
+                CarrierConfigManager.KEY_CARRIER_NR_AVAILABILITIES_INT_ARRAY,
+                intArrayOf(CarrierConfigManager.CARRIER_NR_AVAILABILITY_NSA, CarrierConfigManager.CARRIER_NR_AVAILABILITY_SA),
+            )
+        }
+        val ca = if (getTensorLteCaEnabled() == true) true else setTensorLteCaEnabled(true)
+        restartIMSRegistration()
+        settlePause(750)
+        return FiveGSettingsResult(
+            volte = isVoLteConfigEnabled,
+            vonr = if (vonrSupported) isVoNrConfigEnabled else null,
+            nrModes = nrAvailabilityIndex == 3,
+            ltePlusIcon = !getBooleanValue(CarrierConfigManager.KEY_HIDE_LTE_PLUS_DATA_ICON_BOOL),
+            lteCa = ca,
+        )
     }
 
     val radioModeIndex: Int
@@ -653,7 +709,7 @@ class SubscriptionModer(
         )
         val dataInfo = registration?.dataSpecificInfo
         val servingIdentity = registration?.cellIdentity
-        val cellSnapshots = cells.mapNotNull { cell ->
+        val scannedSnapshots = cells.mapNotNull { cell ->
             when (cell) {
                 is CellInfoLte -> {
                     val identity = cell.cellIdentity
@@ -752,6 +808,28 @@ class SubscriptionModer(
             dataRat == "LTE" && nrState == 3 -> "5G NSA"
             dataRat == "LTE" && usingCarrierAggregation -> "LTE+"
             else -> dataRat
+        }
+        // The cell scan sometimes omits CQI, RSSI or timing advance for the serving LTE cell
+        // while Android's live signal report still has them; fill only those gaps from it.
+        val liveLte = runCatching {
+            context.getSystemService(TelephonyManager::class.java)
+                ?.createForSubscriptionId(subscriptionId)
+                ?.signalStrength
+                ?.getCellSignalStrengths(CellSignalStrengthLte::class.java)
+                ?.firstOrNull()
+        }.getOrNull()
+        val cellSnapshots = scannedSnapshots.map { snapshot ->
+            if (liveLte == null || snapshot.type != "LTE" || !snapshot.registered) {
+                snapshot
+            } else {
+                snapshot.copy(
+                    rssi = snapshot.rssi ?: liveLte.rssi.validSignalValue(),
+                    cqi = snapshot.cqi ?: liveLte.cqi.validSignalValue(),
+                    timingAdvance = snapshot.timingAdvance?.takeIf { it > 0 }
+                        ?: liveLte.timingAdvance.validSignalValue()?.takeIf { it > 0 }
+                        ?: snapshot.timingAdvance,
+                )
+            }
         }
         return RadioDiagnostics(
             lteBands = lteCells.flatMap {
