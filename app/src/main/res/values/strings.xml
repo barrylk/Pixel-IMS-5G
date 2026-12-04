@@ -499,4 +499,16 @@
     <string name="modem_logging_include_warning">Modem logs are never redacted, even with Redact identifiers on. They contain your IMSI, IMEI and cell details. Share them only with someone you trust.</string>
     <string name="modem_logging_captured">Modem logs included: %1$d file(s), %2$s (not redacted)</string>
     <string name="modem_logging_turn_off_reminder">Modem logging is still on. Turn it off when you are done testing.</string>
+    <string name="p10_run_title">Pixel 10 5G field run</string>
+    <string name="p10_run_chip">One tap</string>
+    <string name="p10_run_description">Runs everything in about 6 minutes: a fresh modem log, Wi-Fi off, the temporary 5G settings, an airplane-mode re-attach, 5 minutes of signal sampling with 3 speed tests, then radio logs. Saves one ZIP in Downloads/Pixel IMS 5G. Stand where you want to test and keep the app open.</string>
+    <string name="p10_run_start">Start 5G field run</string>
+    <string name="p10_run_confirm_title">Start the Pixel 10 5G field run?</string>
+    <string name="p10_run_confirm_text">For about 6 minutes this will:\n• turn modem logging on (then back to how it was)\n• turn Wi-Fi off and apply the temporary 5G settings\n• switch airplane mode on for 8 seconds\n• run 3 speed tests against Cloudflare (up to about 600 MB of mobile data)\n\nEverything is restored at the end or when you press Stop. The modem log in the ZIP is not redacted: it contains your IMSI and IMEI.</string>
+    <string name="p10_run_elapsed">Elapsed %1$d:%2$02d (about 6 min)</string>
+    <string name="p10_run_root_only">Needs root: modem logging and radio logs are root-only.</string>
+    <string name="p10_run_stopped">Stopped. Settings were restored; no bundle was saved.</string>
+    <string name="p10_run_saved">Saved %1$s</string>
+    <string name="p10_run_modem_bytes">Modem log in bundle: %1$s (not redacted)</string>
+    <string name="p10_run_share">Share field-run bundle</string>
 </resources>

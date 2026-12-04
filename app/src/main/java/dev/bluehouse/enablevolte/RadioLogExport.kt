@@ -34,6 +34,9 @@ data class ModemLoggingStatus(
     val files: Int,
     val bytes: Long,
     val message: String,
+    /** Newest finished recording (epoch ms, bytes); 0 when there is none. */
+    val latestModified: Long = 0L,
+    val latestBytes: Long = 0L,
 ) {
     companion object {
         fun parse(raw: String): ModemLoggingStatus {
@@ -45,6 +48,8 @@ data class ModemLoggingStatus(
                 files = json.optInt("files"),
                 bytes = json.optLong("bytes"),
                 message = json.optString("message"),
+                latestModified = json.optLong("latestModified"),
+                latestBytes = json.optLong("latestBytes"),
             )
         }
     }
@@ -64,6 +69,23 @@ object RadioLogExport {
     suspend fun setModemLogging(enable: Boolean): ModemLoggingStatus = withContext(Dispatchers.IO) {
         ModemLoggingStatus.parse(PrivilegeManager.setModemLogging(enable))
     }
+
+    /**
+     * Writes the root radio-log ZIP into [target] (an app-private file) and returns the
+     * service's JSON result. Used by the Pixel 10 field run, which repacks it into one bundle.
+     */
+    suspend fun captureToFile(target: java.io.File, redact: Boolean, includeModem: Boolean, modemSinceMs: Long): JSONObject =
+        withContext(Dispatchers.IO) {
+            val descriptor = android.os.ParcelFileDescriptor.open(
+                target,
+                android.os.ParcelFileDescriptor.MODE_CREATE or
+                    android.os.ParcelFileDescriptor.MODE_TRUNCATE or
+                    android.os.ParcelFileDescriptor.MODE_WRITE_ONLY,
+            )
+            val json = JSONObject(descriptor.use { PrivilegeManager.captureRadioLogs(it, redact, includeModem, modemSinceMs) })
+            check(json.optBoolean("ok")) { json.optString("message").ifBlank { "Radio log capture failed." } }
+            json
+        }
 
     suspend fun capture(context: Context, redact: Boolean, includeModem: Boolean): RadioLogCaptureResult = withContext(Dispatchers.IO) {
         val timestamp = SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(Date())

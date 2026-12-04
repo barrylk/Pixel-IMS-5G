@@ -18,7 +18,8 @@ interface IPrivilegedService {
     String applyRootVoWifiRepair(int subscriptionId);
     String restoreRootVoWifiRepair(int subscriptionId);
     boolean setImsStatusBarMonitoring(boolean enabled, in int[] subscriptionIds);
-    String captureRadioLogs(in ParcelFileDescriptor output, boolean redact, boolean includeModem);
+    String captureRadioLogs(in ParcelFileDescriptor output, boolean redact, boolean includeModem, long modemSinceMs);
     String getModemLoggingStatus();
     String setModemLogging(boolean enable);
+    String cycleAirplaneMode(int offSeconds);
 }

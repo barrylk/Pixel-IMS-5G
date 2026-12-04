@@ -15,6 +15,7 @@ import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.Science
 import androidx.compose.material.icons.filled.Share
+import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
@@ -35,6 +36,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
@@ -65,6 +67,7 @@ import dev.bluehouse.enablevolte.FieldTestResult
 import dev.bluehouse.enablevolte.MobileRadioIsolation
 import dev.bluehouse.enablevolte.MobileRadioIsolationSession
 import dev.bluehouse.enablevolte.ModemLoggingStatus
+import dev.bluehouse.enablevolte.Pixel10FieldRun
 import dev.bluehouse.enablevolte.PrivilegeManager
 import dev.bluehouse.enablevolte.PrivilegeMode
 import dev.bluehouse.enablevolte.R
@@ -306,6 +309,14 @@ fun FieldTestPage(subscriptions: List<SubscriptionInfo>) {
                 lineHeight = 14.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(top = 2.dp),
+            )
+        }
+
+        if (Pixel10FieldRun.isSupportedDevice()) {
+            Pixel10FieldRunPanel(
+                subscription = selectedSubscription,
+                otherTestRunning = runningMode != null && runningMode != P10_RUN_MODE,
+                onRunningChange = { running -> runningMode = if (running) P10_RUN_MODE else null },
             )
         }
 
@@ -552,6 +563,173 @@ private fun RadioLogCapturePanel() {
                 },
                 small = true,
             )
+        }
+    }
+}
+
+private const val P10_RUN_MODE = "p10-run"
+
+/**
+ * The one-button Pixel 10 5G field run: modem log, Wi-Fi off, temporary 5G gates, airplane
+ * re-attach, five minutes of sampling with three speed tests, radio logs, one ZIP.
+ * Root only; everything it changes is restored when it ends or the user presses Stop.
+ */
+@Suppress("ktlint:standard:function-naming")
+@Composable
+private fun Pixel10FieldRunPanel(
+    subscription: SubscriptionInfo?,
+    otherTestRunning: Boolean,
+    onRunningChange: (Boolean) -> Unit,
+) {
+    val context = LocalContext.current
+    val view = LocalView.current
+    val scope = rememberCoroutineScope()
+    val rootReady = PrivilegeManager.activeMode == PrivilegeMode.ROOT && PrivilegeManager.isRootReady()
+    var job by remember { mutableStateOf<Job?>(null) }
+    var phase by remember { mutableStateOf<String?>(null) }
+    var elapsed by remember { mutableStateOf(0) }
+    var outcome by remember { mutableStateOf<Pixel10FieldRun.RunResult?>(null) }
+    var failure by remember { mutableStateOf<String?>(null) }
+    var confirm by rememberSaveable { mutableStateOf(false) }
+    val running = job?.isActive == true
+
+    fun start() {
+        val sub = subscription ?: return
+        if (running) return
+        outcome = null
+        failure = null
+        elapsed = 0
+        onRunningChange(true)
+        // A 6-minute run must not be paused by the screen going off.
+        view.keepScreenOn = true
+        job = scope.launch {
+            try {
+                outcome = Pixel10FieldRun.run(context, sub) { progress ->
+                    phase = progress.phase
+                    elapsed = progress.elapsedSeconds
+                }
+            } catch (_: CancellationException) {
+                failure = context.getString(R.string.p10_run_stopped)
+            } catch (error: Throwable) {
+                failure = error.message ?: error.javaClass.simpleName
+            } finally {
+                view.keepScreenOn = false
+                phase = null
+                job = null
+                onRunningChange(false)
+            }
+        }
+    }
+
+    if (confirm) {
+        AlertDialog(
+            onDismissRequest = { confirm = false },
+            title = { Text(stringResource(R.string.p10_run_confirm_title)) },
+            text = { Text(stringResource(R.string.p10_run_confirm_text)) },
+            confirmButton = {
+                Button(onClick = {
+                    confirm = false
+                    start()
+                }) { Text(stringResource(R.string.p10_run_start)) }
+            },
+            dismissButton = {
+                OutlinedButton(onClick = { confirm = false }) { Text(stringResource(R.string.dismiss)) }
+            },
+        )
+    }
+
+    Panel(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Row(
+                    modifier = Modifier.weight(1f),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    Icon(Icons.Filled.Speed, null, tint = MaterialTheme.colorScheme.primary)
+                    Text(stringResource(R.string.p10_run_title), style = MaterialTheme.typography.titleLarge)
+                }
+                PremiumStatusChip(stringResource(R.string.p10_run_chip), StatusTone.ACCENT)
+            }
+            Text(
+                stringResource(R.string.p10_run_description),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            if (running) {
+                LinearProgressIndicator(
+                    progress = { (elapsed.toFloat() / Pixel10FieldRun.ESTIMATED_TOTAL_SECONDS).coerceIn(0f, 1f) },
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Text(
+                    stringResource(R.string.p10_run_elapsed, elapsed / 60, elapsed % 60),
+                    style = MaterialTheme.typography.bodySmall,
+                    fontFamily = FontFamily.Monospace,
+                )
+                phase?.let { Text(it, color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.bodyMedium) }
+                Button(onClick = { job?.cancel() }, modifier = Modifier.fillMaxWidth()) {
+                    Text(stringResource(R.string.stop_and_restore))
+                }
+            } else {
+                Button(
+                    enabled = rootReady && subscription != null && !otherTestRunning,
+                    onClick = { confirm = true },
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text(stringResource(R.string.p10_run_start))
+                }
+                if (!rootReady) {
+                    Text(
+                        stringResource(R.string.p10_run_root_only),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+            failure?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+            outcome?.let { result ->
+                PremiumStatusChip(stringResource(R.string.field_test_complete), StatusTone.SUCCESS)
+                Text(stringResource(R.string.p10_run_saved, result.fileName), style = MaterialTheme.typography.titleMedium)
+                Text(result.summary, color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.bodyMedium)
+                result.speeds.forEach { speed ->
+                    Text(
+                        if (speed.error != null) {
+                            "${speed.label} ${speed.startedAt}: ${speed.error}"
+                        } else {
+                            "${speed.label} ${speed.startedAt}: ↓ ${speed.downMbps?.let { "%.1f".format(it) } ?: "?"} " +
+                                "↑ ${speed.upMbps?.let { "%.1f".format(it) } ?: "?"} Mbps, ${speed.latencyMs ?: "?"} ms"
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        fontFamily = FontFamily.Monospace,
+                    )
+                }
+                Text(
+                    stringResource(R.string.p10_run_modem_bytes, Formatter.formatShortFileSize(context, result.modemBytes)),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = if (result.modemBytes > 0) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                result.warnings.forEach {
+                    Text("• $it", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+                }
+                OutlinedButton(
+                    onClick = {
+                        val intent = Intent(Intent.ACTION_SEND).apply {
+                            type = "application/zip"
+                            putExtra(Intent.EXTRA_STREAM, result.uri)
+                            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                        }
+                        context.startActivity(Intent.createChooser(intent, context.getString(R.string.p10_run_share)))
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Icon(Icons.Filled.Share, contentDescription = null)
+                    Text(stringResource(R.string.p10_run_share))
+                }
+            }
         }
     }
 }

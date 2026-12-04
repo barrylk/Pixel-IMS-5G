@@ -94,15 +94,24 @@ object PrivilegeManager {
      * Writes a ZIP of radio logs into [output] from the root service. Root only: the vendor
      * RIL and modem log directories are not readable through Shizuku.
      */
-    fun captureRadioLogs(output: android.os.ParcelFileDescriptor, redact: Boolean, includeModem: Boolean): String {
+    fun captureRadioLogs(
+        output: android.os.ParcelFileDescriptor,
+        redact: Boolean,
+        includeModem: Boolean,
+        modemSinceMs: Long = 0L,
+    ): String {
         if (activeMode != PrivilegeMode.ROOT || !isRootReady()) {
             return org.json.JSONObject()
                 .put("ok", false)
                 .put("message", "Root access is required to read the RIL and modem logs.")
                 .toString()
         }
-        return requireNotNull(rootBridge) { "Root service is not connected" }.captureRadioLogs(output, redact, includeModem)
+        return requireNotNull(rootBridge) { "Root service is not connected" }
+            .captureRadioLogs(output, redact, includeModem, modemSinceMs)
     }
+
+    /** Airplane mode on for [offSeconds], then off, so the modem re-attaches. Root only. */
+    fun cycleAirplaneMode(offSeconds: Int): String = rootModemLoggingCall { it.cycleAirplaneMode(offSeconds) }
 
     /** Shannon modem diagnostic logging state, as JSON from the root service. Root only. */
     fun getModemLoggingStatus(): String = rootModemLoggingCall { it.getModemLoggingStatus() }

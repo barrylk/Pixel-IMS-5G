@@ -246,8 +246,22 @@ class PrivilegedService : RootService() {
                     JSONObject().put("ok", false).put("state", "UNSUPPORTED").put("message", it.message).toString()
                 }
 
-        override fun captureRadioLogs(output: ParcelFileDescriptor, redact: Boolean, includeModem: Boolean): String =
-            runCatching { writeRadioLogArchive(output, redact, includeModem) }
+        override fun cycleAirplaneMode(offSeconds: Int): String =
+            runCatching { airplaneCycle(offSeconds.coerceIn(3, 30)).toString() }
+                .getOrElse {
+                    Log.e(TAG, "Airplane-mode cycle failed", it)
+                    // Never leave the phone offline because the cycle threw half way.
+                    runCommand(CMD, "connectivity", "airplane-mode", "disable")
+                    JSONObject().put("ok", false).put("message", it.message ?: "Airplane-mode cycle failed.").toString()
+                }
+
+        override fun captureRadioLogs(
+            output: ParcelFileDescriptor,
+            redact: Boolean,
+            includeModem: Boolean,
+            modemSinceMs: Long,
+        ): String =
+            runCatching { writeRadioLogArchive(output, redact, includeModem, modemSinceMs) }
                 .getOrElse {
                     Log.e(TAG, "Radio log capture failed", it)
                     runCatching { output.close() }
@@ -570,7 +584,12 @@ class PrivilegedService : RootService() {
          * says so. With [redact], text is passed through [RadioLogDigest.redact] and binary
          * RIL files, which cannot be redacted, are listed as skipped instead of copied.
          */
-        private fun writeRadioLogArchive(output: ParcelFileDescriptor, redact: Boolean, includeModem: Boolean): String {
+        private fun writeRadioLogArchive(
+            output: ParcelFileDescriptor,
+            redact: Boolean,
+            includeModem: Boolean,
+            modemSinceMs: Long = 0L,
+        ): String {
             var modemFileCount = 0
             var modemBytes = 0L
             val modemLogging = modemLoggingStatus()
@@ -651,11 +670,18 @@ class PrivilegedService : RootService() {
                 put("radio-properties.txt", extractRadioProperties(runCommand("/system/bin/getprop").output).toByteArray(), true)
 
                 // Shannon DM logs, only when asked: binary, unredactable, decoded offline (scat).
+                // The live directory holds the file being recorded (often still 0 bytes: dmd
+                // buffers in memory); finished files are moved to the logger's log_path.
+                // [modemSinceMs] keeps only files touched since then, so one run's capture
+                // does not carry every older recording.
                 if (includeModem) {
-                    val modemDir = modemLogDirectory()
-                    radioFiles(modemDir, maxDepth = 3, allowedRoot = VENDOR_DATA_ROOT, limit = MODEM_LOG_FILE_COUNT_LIMIT)
-                        .forEach { file ->
-                            val name = "modem-dm/${file.relativeTo(modemDir).path}"
+                    modemLogDirectories().flatMap { dir ->
+                        radioFiles(dir, maxDepth = 3, allowedRoot = VENDOR_DATA_ROOT, limit = MODEM_LOG_FILE_COUNT_LIMIT)
+                            .filter { it.lastModified() >= modemSinceMs && it.length() > 0 }
+                            .map { dir to it }
+                    }
+                        .forEach { (modemDir, file) ->
+                            val name = "modem-dm/${modemDir.name}/${file.relativeTo(modemDir).path}"
                             // The logger may still be appending: copy the length seen now.
                             val length = file.length()
                             when {
@@ -753,11 +779,47 @@ class PrivilegedService : RootService() {
 
         private fun prop(name: String): String = runCommand("/system/bin/getprop", name).output.trim()
 
-        /** Where the vendor logger writes, accepted only inside /data/vendor. */
-        private fun modemLogDirectory(): File {
-            val configured = prop(MODEM_LOG_LOCATION_PROP).ifBlank { DEFAULT_MODEM_LOG_DIR }
-            val canonical = runCatching { File(configured).canonicalPath }.getOrNull()
-            return if (canonical != null && canonical.startsWith("$VENDOR_DATA_ROOT/")) File(canonical) else File(DEFAULT_MODEM_LOG_DIR)
+        private fun vendorDirOrNull(path: String): File? {
+            if (path.isBlank()) return null
+            val canonical = runCatching { File(path).canonicalPath }.getOrNull() ?: return null
+            return if (canonical.startsWith("$VENDOR_DATA_ROOT/")) File(canonical) else null
+        }
+
+        /** Where dmd records live (the file stays 0 bytes until a block is flushed), inside /data/vendor. */
+        private fun modemLogDirectory(): File =
+            vendorDirOrNull(prop(MODEM_LOG_LOCATION_PROP)) ?: File(DEFAULT_MODEM_LOG_DIR)
+
+        /**
+         * Where finished recordings go. On Pixel 10 (verified 2026-12-02) dmd keeps the log in
+         * memory and, when logging stops or restarts, moves the completed file from the live
+         * directory to `vendor.sys.modem.logging.log_path` (/data/vendor/radio/logs/always-on).
+         */
+        private fun finishedModemLogDirectory(): File =
+            vendorDirOrNull(prop(MODEM_LOG_PATH_PROP)) ?: File(DEFAULT_FINISHED_MODEM_LOG_DIR)
+
+        private fun modemLogDirectories(): List<File> =
+            listOf(finishedModemLogDirectory(), modemLogDirectory()).distinctBy { it.path }
+
+        /** Root-only airplane-mode off/on so the modem re-attaches and resends its capability report. */
+        private fun airplaneCycle(offSeconds: Int): JSONObject {
+            val before = runCommand(SETTINGS, "get", "global", "airplane_mode_on").output.trim()
+            if (before == "1") {
+                return JSONObject().put("ok", false).put("message", "Airplane mode is already on; leaving it alone.")
+            }
+            val on = runCommand(CMD, "connectivity", "airplane-mode", "enable")
+            check(on.exitCode == 0) { "Airplane mode could not be turned on: ${on.output.trim().take(200)}" }
+            val startedAt = System.currentTimeMillis()
+            try {
+                Thread.sleep(offSeconds * 1000L)
+            } finally {
+                runCommand(CMD, "connectivity", "airplane-mode", "disable")
+            }
+            val after = runCommand(SETTINGS, "get", "global", "airplane_mode_on").output.trim()
+            val ok = after != "1"
+            return JSONObject()
+                .put("ok", ok)
+                .put("offMs", System.currentTimeMillis() - startedAt)
+                .put("message", if (ok) "Airplane mode cycled for ${offSeconds}s." else "Airplane mode is still on; turn it off by hand.")
         }
 
         /**
@@ -770,9 +832,16 @@ class PrivilegedService : RootService() {
             val status = prop("vendor.sys.modem.logging.status")
             val location = prop(MODEM_LOG_LOCATION_PROP)
             val state = RadioLogDigest.modemLoggingState(persist, live, status, location)
-            val dir = modemLogDirectory()
-            val logs = radioFiles(dir, maxDepth = 3, allowedRoot = VENDOR_DATA_ROOT, limit = MODEM_LOG_FILE_COUNT_LIMIT)
+            val dir = finishedModemLogDirectory()
+            val logs = modemLogDirectories().flatMap {
+                radioFiles(it, maxDepth = 3, allowedRoot = VENDOR_DATA_ROOT, limit = MODEM_LOG_FILE_COUNT_LIMIT)
+            }
+            val newestFinished = radioFiles(dir, maxDepth = 3, allowedRoot = VENDOR_DATA_ROOT, limit = MODEM_LOG_FILE_COUNT_LIMIT)
+                .firstOrNull()
             return JSONObject()
+                .put("liveDirectory", modemLogDirectory().path)
+                .put("latestModified", newestFinished?.lastModified() ?: 0L)
+                .put("latestBytes", newestFinished?.length() ?: 0L)
                 .put("ok", state != RadioLogDigest.ModemLoggingState.UNSUPPORTED)
                 .put("state", state.name)
                 .put("requested", persist)
@@ -1247,7 +1316,11 @@ class PrivilegedService : RootService() {
         private const val RADIO_LOG_FILE_COUNT_LIMIT = 40
         private const val VENDOR_DATA_ROOT = "/data/vendor"
         private const val DEFAULT_MODEM_LOG_DIR = "$VENDOR_DATA_ROOT/slog"
+        private const val DEFAULT_FINISHED_MODEM_LOG_DIR = "$VENDOR_DATA_ROOT/radio/logs/always-on"
         private const val MODEM_LOG_LOCATION_PROP = "ro.vendor.sys.modem.logging.loc"
+        private const val MODEM_LOG_PATH_PROP = "vendor.sys.modem.logging.log_path"
+        private const val CMD = "/system/bin/cmd"
+        private const val SETTINGS = "/system/bin/settings"
         private const val MODEM_LOGGING_PERSIST_PROP = "persist.vendor.sys.modem.logging.enable"
         private const val MODEM_LOGGING_SETTLE_MS = 8_000L
         private const val MODEM_LOG_FILE_COUNT_LIMIT = 60
