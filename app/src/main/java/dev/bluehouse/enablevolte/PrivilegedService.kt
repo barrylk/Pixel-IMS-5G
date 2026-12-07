@@ -304,11 +304,13 @@ class PrivilegedService : RootService() {
     }
 
     override fun onBind(intent: Intent): IBinder {
-        HiddenApiBypass.addHiddenApiExemptions(
-            "Landroid/telephony/",
-            "Landroid/telephony/ims/",
-            "Landroid/os/TelephonyServiceManager",
-        )
+        runCatching {
+            HiddenApiBypass.addHiddenApiExemptions(
+                "Landroid/telephony/",
+                "Landroid/telephony/ims/",
+                "Landroid/os/TelephonyServiceManager",
+            )
+        }.onFailure { Log.w(TAG, "Hidden API exemptions were refused on this Android build", it) }
         runCatching { bootstrapTelephonyFramework() }
             .onFailure { Log.w(TAG, "Unable to bootstrap the root telephony framework", it) }
         // RootService runs in a fresh app_process where the telephony framework registerers are

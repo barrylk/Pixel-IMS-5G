@@ -9,7 +9,6 @@ import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.Worker
 import androidx.work.WorkerParameters
-import org.lsposed.hiddenapibypass.HiddenApiBypass
 import rikka.shizuku.Shizuku
 import java.util.concurrent.TimeUnit
 
@@ -54,7 +53,7 @@ class ShizukuReapplyWorker(
             return Result.success()
         }
         // This runs without HomeActivity, which is where the exemptions are normally added.
-        HiddenApiBypass.addHiddenApiExemptions("L", "I")
+        HiddenApiAccess.ensure()
         PrivilegeManager.activate(context, PrivilegeMode.SHIZUKU)
 
         // Shizuku may still be starting; about ten minutes of linear backoff covers a slow boot.
