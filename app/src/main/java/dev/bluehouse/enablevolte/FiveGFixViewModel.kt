@@ -151,7 +151,7 @@ class FiveGFixViewModel(
                     null -> "not reported by this modem"
                 }
                 if (!rootReady()) {
-                    lines += "Modem patches need root. Shizuku applied the Android settings only."
+                    lines += FiveGFixPlanner.shizukuMessage(FiveGFixPlanner.shizukuNote(android.os.Build.DEVICE, plmn))
                     return lines
                 }
                 val plan = FiveGFixPlanner.plan(
