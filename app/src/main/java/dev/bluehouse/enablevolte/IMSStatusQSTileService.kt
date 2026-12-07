@@ -2,7 +2,6 @@ package dev.bluehouse.enablevolte
 
 import android.service.quicksettings.Tile
 import android.service.quicksettings.TileService
-import org.lsposed.hiddenapibypass.HiddenApiBypass
 import java.lang.IllegalStateException
 
 class SIM1IMSStatusQSTileService : IMSStatusQSTileService(0)
@@ -13,8 +12,7 @@ open class IMSStatusQSTileService(
     private val simSlotIndex: Int,
 ) : TileService() {
     init {
-        HiddenApiBypass.addHiddenApiExemptions("L")
-        HiddenApiBypass.addHiddenApiExemptions("I")
+        HiddenApiAccess.ensure()
     }
 
     private val moder: SubscriptionModer? get() {

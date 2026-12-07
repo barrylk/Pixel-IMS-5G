@@ -97,7 +97,56 @@ data class FiveGPlan(
     val explanation: String,
 )
 
+/** What a Shizuku user should know about the modem half of Fix 5G on this phone. */
+enum class ShizukuFiveGNote {
+    /** Pixel 6 to 8: the modem reports its own 5G bands, so the settings Shizuku applies are the fix. */
+    SETTINGS_ENOUGH,
+    /** Pixel 10 on a Sri Lankan SIM: the phone hides its 5G bands; only the root 5G band patch fixes it. */
+    NEEDS_ROOT_FOR_5G_BANDS,
+    /** Pixel 9 / 10 elsewhere: the network may or may not be in the modem's table; only root can check. */
+    ROOT_TO_CHECK,
+    /** A device this app does not know. */
+    UNKNOWN_DEVICE,
+}
+
 object FiveGFixPlanner {
+    /** Pixel 6 to 8 (and Tablet/Fold): verified on a Pixel 7 Pro to have no network-to-capability table. */
+    private val OWN_REPORT_DEVICES = setOf(
+        "oriole", "raven", "bluejay", "panther", "cheetah", "lynx", "tangorpro", "felix", "shiba", "husky", "akita",
+    )
+
+    /** Pixel 10 family: verified to pick its 5G bands from the table (Pixel 10 Pro XL, 2026-12-03). */
+    private val TABLE_DEVICES_VERIFIED = setOf("frankel", "blazer", "mustang", "rango", "stallion")
+
+    /** Pixel 9 family: same modem generation, table not yet verified on hardware. */
+    private val TABLE_DEVICES_LIKELY = setOf("tokay", "caiman", "komodo", "comet", "tegu")
+
+    /** Shizuku cannot read the modem's table, so this works from the model and the SIM's country only. */
+    fun shizukuNote(device: String, plmn: String?): ShizukuFiveGNote {
+        val d = device.lowercase()
+        val mcc = plmn?.take(3)
+        return when {
+            d in OWN_REPORT_DEVICES -> ShizukuFiveGNote.SETTINGS_ENOUGH
+            d in TABLE_DEVICES_VERIFIED && mcc != null && mcc in UeCapabilityMap.VALIDATED_MCCS -> ShizukuFiveGNote.NEEDS_ROOT_FOR_5G_BANDS
+            d in TABLE_DEVICES_VERIFIED || d in TABLE_DEVICES_LIKELY -> ShizukuFiveGNote.ROOT_TO_CHECK
+            else -> ShizukuFiveGNote.UNKNOWN_DEVICE
+        }
+    }
+
+    fun shizukuMessage(note: ShizukuFiveGNote): String = when (note) {
+        ShizukuFiveGNote.SETTINGS_ENOUGH ->
+            "Shizuku is enough for 5G on this phone: its modem reports its own 5G bands, so Fix 5G's carrier settings do the work. " +
+                "The original carrier database fix needs root and helps only on some networks."
+        ShizukuFiveGNote.NEEDS_ROOT_FOR_5G_BANDS ->
+            "On a Pixel 10 in Sri Lanka, Fix 5G's settings are not enough on their own: the modem hides its 5G bands from the tower. " +
+                "The 5G band patch fixes that, and it needs root (KernelSU, Magisk or APatch). Shizuku cannot mount modem files."
+        ShizukuFiveGNote.ROOT_TO_CHECK ->
+            "Fix 5G applies the carrier settings with Shizuku. If 5G still does not appear, this phone may be hiding its 5G bands " +
+                "on your network; only root can check the modem's table and install the 5G band patch."
+        ShizukuFiveGNote.UNKNOWN_DEVICE ->
+            "Fix 5G applies the carrier settings with Shizuku. Checking the modem and installing its patches needs root."
+    }
+
     fun reportFor(status: CapabilityPatchStatus?, plmn: String?): BandReport {
         if (status == null || !status.checked || plmn.isNullOrBlank()) return BandReport.UNKNOWN
         if (!status.tablePresent) return BandReport.OWN_REPORT

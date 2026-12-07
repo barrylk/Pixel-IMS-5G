@@ -150,19 +150,21 @@ class CarrierModer(
 ) : Moder() {
     fun getActiveSubscriptionInfoForSimSlotIndex(index: Int): SubscriptionInfo? {
         val sub = this.loadCachedInterface { sub }
-        return try {
-            sub.getActiveSubscriptionInfoForSimSlotIndex(index, null, null)
+        try {
+            return sub.getActiveSubscriptionInfoForSimSlotIndex(index, null, null)
         } catch (e: NoSuchMethodError) {
-            val getActiveSubscriptionInfoForSimSlotIndexMethod =
-                sub.javaClass.getMethod(
-                    "getActiveSubscriptionInfoForSimSlotIndex",
-                    Int::class.javaPrimitiveType,
-                    String::class.java,
-                )
-            (getActiveSubscriptionInfoForSimSlotIndexMethod.invoke(sub, index, null) as? SubscriptionInfo)
         }
+        try {
+            val method = sub.javaClass.getMethod("getActiveSubscriptionInfoForSimSlotIndex", Int::class.javaPrimitiveType, String::class.java)
+            return method.invoke(sub, index, null) as? SubscriptionInfo
+        } catch (e: NoSuchMethodException) {
+        }
+        // A newer Android (18+) changed the signature again: match by name and parameter types.
+        return HiddenApi.call(sub, "getActiveSubscriptionInfoForSimSlotIndex", HiddenApi.Args(ints = listOf(index), strings = listOf(null, null)))
+            as? SubscriptionInfo
     }
 
+    @Suppress("UNCHECKED_CAST")
     val subscriptions: List<SubscriptionInfo>
         get() {
             val sub = this.loadCachedInterface { sub }
@@ -170,22 +172,20 @@ class CarrierModer(
                 return sub.getActiveSubscriptionInfoList(null, null, true) ?: emptyList()
             } catch (e: NoSuchMethodError) {
             }
-            return try {
-                val getActiveSubscriptionInfoListMethod =
-                    sub.javaClass.getMethod(
-                        "getActiveSubscriptionInfoList",
-                        String::class.java,
-                        String::class.java,
-                    )
-                (getActiveSubscriptionInfoListMethod.invoke(sub, null, null) as? List<SubscriptionInfo>) ?: emptyList()
+            try {
+                val method = sub.javaClass.getMethod("getActiveSubscriptionInfoList", String::class.java, String::class.java)
+                return (method.invoke(sub, null, null) as? List<SubscriptionInfo>) ?: emptyList()
             } catch (e: NoSuchMethodException) {
-                val getActiveSubscriptionInfoListMethod =
-                    sub.javaClass.getMethod(
-                        "getActiveSubscriptionInfoList",
-                        String::class.java,
-                    )
-                (getActiveSubscriptionInfoListMethod.invoke(sub, null) as? List<SubscriptionInfo>) ?: emptyList()
             }
+            try {
+                val method = sub.javaClass.getMethod("getActiveSubscriptionInfoList", String::class.java)
+                return (method.invoke(sub, null) as? List<SubscriptionInfo>) ?: emptyList()
+            } catch (e: NoSuchMethodException) {
+            }
+            return (
+                HiddenApi.call(sub, "getActiveSubscriptionInfoList", HiddenApi.Args(strings = listOf(null, null), booleans = listOf(true)))
+                    as? List<SubscriptionInfo>
+                ) ?: emptyList()
         }
 
     val defaultSubId: Int
@@ -585,9 +585,11 @@ class SubscriptionModer(
         reason: Int,
         networkTypes: Long,
     ): Boolean {
-        return try {
-            phone.setAllowedNetworkTypesForReason(subscriptionId, reason, networkTypes)
+        try {
+            return phone.setAllowedNetworkTypesForReason(subscriptionId, reason, networkTypes)
         } catch (e: NoSuchMethodError) {
+        }
+        try {
             // Android 17 adds the calling package to this hidden Binder method.
             val method = phone.javaClass.getMethod(
                 "setAllowedNetworkTypesForReason",
@@ -596,8 +598,15 @@ class SubscriptionModer(
                 Long::class.javaPrimitiveType,
                 String::class.java,
             )
-            method.invoke(phone, subscriptionId, reason, networkTypes, "com.android.shell") as Boolean
+            return method.invoke(phone, subscriptionId, reason, networkTypes, "com.android.shell") as Boolean
+        } catch (e: NoSuchMethodException) {
         }
+        // Neither the Android 16 nor the Android 17 form exists (Android 18+): match by name and types.
+        return HiddenApi.call(
+            phone,
+            "setAllowedNetworkTypesForReason",
+            HiddenApi.Args(ints = listOf(subscriptionId, reason), longs = listOf(networkTypes), strings = listOf("com.android.shell")),
+        ) as? Boolean ?: false
     }
 
     data class BandSelection(
@@ -1586,26 +1595,26 @@ class SubscriptionModer(
 
     private fun overrideConfigDirectly(bundle: Bundle?) {
         val iCclInstance = this.loadCachedInterface { carrierConfigLoader }
-        if (bundle != null) {
-            val args = toPersistableBundle(bundle)
+        val args = bundle?.let { toPersistableBundle(it) }
+        fun override(persistent: Boolean) {
             try {
-                iCclInstance.overrideConfig(subscriptionId, args, true)
-            } catch (e: SecurityException) {
-                if (e.message?.contains("persistent=true") == true) {
-                    iCclInstance.overrideConfig(subscriptionId, args, false)
-                } else {
-                    throw e
-                }
+                iCclInstance.overrideConfig(subscriptionId, args, persistent)
+            } catch (e: NoSuchMethodError) {
+                // Android 18+ changed the signature: match by name and types, passing the same bundle.
+                HiddenApi.call(
+                    iCclInstance,
+                    "overrideConfig",
+                    HiddenApi.Args(ints = listOf(subscriptionId), booleans = listOf(persistent), objects = listOf(args)),
+                )
             }
-        } else {
-            try {
-                iCclInstance.overrideConfig(subscriptionId, null, true)
-            } catch (e: SecurityException) {
-                if (e.message?.contains("persistent=true") == true) {
-                    iCclInstance.overrideConfig(subscriptionId, null, false)
-                } else {
-                    throw e
-                }
+        }
+        try {
+            override(true)
+        } catch (e: SecurityException) {
+            if (e.message?.contains("persistent=true") == true) {
+                override(false)
+            } else {
+                throw e
             }
         }
     }
@@ -1888,16 +1897,20 @@ class SubscriptionModer(
             return iCclInstance.getConfigForSubIdWithFeature(subscriptionId, iCclInstance.defaultCarrierServicePackageName, "")
         } catch (e: NoSuchMethodError) {
         }
-        return try {
-            iCclInstance.getConfigForSubId(subscriptionId, iCclInstance.defaultCarrierServicePackageName)
+        try {
+            return iCclInstance.getConfigForSubId(subscriptionId, iCclInstance.defaultCarrierServicePackageName)
         } catch (e: NoSuchMethodError) {
-            val getConfigForSubIdMethod =
-                iCclInstance.javaClass.getMethod(
-                    "getConfigForSubId",
-                    Int::class.javaPrimitiveType,
-                )
-            (getConfigForSubIdMethod.invoke(iCclInstance, subscriptionId) as? PersistableBundle)
         }
+        try {
+            val method = iCclInstance.javaClass.getMethod("getConfigForSubId", Int::class.javaPrimitiveType)
+            return method.invoke(iCclInstance, subscriptionId) as? PersistableBundle
+        } catch (e: NoSuchMethodException) {
+        }
+        return HiddenApi.call(
+            iCclInstance,
+            "getConfigForSubId",
+            HiddenApi.Args(ints = listOf(subscriptionId), strings = listOf(iCclInstance.defaultCarrierServicePackageName, "")),
+        ) as? PersistableBundle
     }
 
     /**

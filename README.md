@@ -2,7 +2,7 @@
 
 IMS controls, radio configuration and live network diagnostics for Google Tensor Pixel phones, with **Root** and **Shizuku** backends.
 
-[**Download 2.3**](https://github.com/barrylk/Pixel-IMS-5G/releases/download/v2.3/Pixel-IMS-5G-v2.3.apk) · [Release notes](https://github.com/barrylk/Pixel-IMS-5G/releases/tag/v2.3) · [Install and update guide](docs/release-guide.md) · [Changelog](CHANGELOG.md) · [Report an issue](https://github.com/barrylk/Pixel-IMS-5G/issues)
+[**Download 2.3.1**](https://github.com/barrylk/Pixel-IMS-5G/releases/download/v2.3.1/Pixel-IMS-5G-v2.3.1.apk) · [Release notes](https://github.com/barrylk/Pixel-IMS-5G/releases/tag/v2.3.1) · [Install and update guide](docs/release-guide.md) · [Changelog](CHANGELOG.md) · [Report an issue](https://github.com/barrylk/Pixel-IMS-5G/issues)
 
 <p align="center">
   <a href="https://github.com/barrylk/Pixel-IMS-5G/blob/main/assets/promo/pixel-ims-5g-v2.3-promo-vertical.mp4">
@@ -12,9 +12,11 @@ IMS controls, radio configuration and live network diagnostics for Google Tensor
   <sub><b>New in 2.3:</b> <a href="https://github.com/barrylk/Pixel-IMS-5G/blob/main/assets/promo/pixel-ims-5g-v2.3-promo-vertical.mp4">watch the 2.3 promo with sound</a> · Earlier promo: <a href="https://github.com/barrylk/Pixel-IMS-5G/blob/main/assets/promo/pixel-ims-5g-promo.mp4">16:9</a> · <a href="https://github.com/barrylk/Pixel-IMS-5G/blob/main/assets/promo/pixel-ims-5g-promo-vertical.mp4">9:16</a></sub>
 </p>
 
-## Current release: 2.3
+## Current release: 2.3.1
 
-**2.3 fixes 5G on the Pixel 10 Pro XL and adds a one-tap Fix 5G button.** It uses version code **43** and updates existing public installations in place.
+**2.3.1** tells Shizuku users what Fix 5G can do on their phone (the modem patches need root), prepares the app's hidden system calls for Android 18, and requests hidden-API access only once. Version code **44**. Below is what 2.3 introduced.
+
+**2.3 fixes 5G on the Pixel 10 Pro XL and adds a one-tap Fix 5G button.** 
 
 | What's new | What it does |
 | --- | --- |

@@ -93,6 +93,17 @@ class FiveGFixPlannerTest {
     }
 
     @Test
+    fun shizukuNoteFollowsModelAndCountry() {
+        assertEquals(ShizukuFiveGNote.SETTINGS_ENOUGH, FiveGFixPlanner.shizukuNote("cheetah", "41302"))
+        assertEquals(ShizukuFiveGNote.NEEDS_ROOT_FOR_5G_BANDS, FiveGFixPlanner.shizukuNote("mustang", "41302"))
+        assertEquals(ShizukuFiveGNote.ROOT_TO_CHECK, FiveGFixPlanner.shizukuNote("mustang", "40420"))
+        assertEquals(ShizukuFiveGNote.ROOT_TO_CHECK, FiveGFixPlanner.shizukuNote("tokay", "41302"))
+        assertEquals(ShizukuFiveGNote.UNKNOWN_DEVICE, FiveGFixPlanner.shizukuNote("generic", "41302"))
+        assertEquals(ShizukuFiveGNote.ROOT_TO_CHECK, FiveGFixPlanner.shizukuNote("MUSTANG", null))
+        assertTrue(FiveGFixPlanner.shizukuMessage(ShizukuFiveGNote.NEEDS_ROOT_FOR_5G_BANDS).contains("needs root"))
+    }
+
+    @Test
     fun statusJsonRoundTrips() {
         val json = """{"supported":true,"tablePresent":true,"tableReadable":true,"managerAvailable":true,
             "rootManager":"KernelSU","installed":true,"active":true,"patchedMccs":"413","targetProfileAvailable":true,

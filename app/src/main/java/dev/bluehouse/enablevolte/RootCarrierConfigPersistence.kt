@@ -61,7 +61,7 @@ class RootCarrierConfigPersistenceWorker(
         if (PrivilegeManager.selectedMode(applicationContext) != PrivilegeMode.ROOT) return Result.success()
         // Runs without HomeActivity, which is where the exemptions are normally added;
         // without them the hidden telephony interfaces fail to load at boot.
-        org.lsposed.hiddenapibypass.HiddenApiBypass.addHiddenApiExemptions("L", "I")
+        HiddenApiAccess.ensure()
         PrivilegeManager.activate(applicationContext, PrivilegeMode.ROOT)
 
         val completed = CountDownLatch(1)
