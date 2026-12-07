@@ -21,6 +21,27 @@ data class InstalledChangelog(
 object ReleaseChangelogCatalog {
     fun forVersion(version: String): InstalledChangelog? =
         when (version.removePrefix("v")) {
+            "2.3.1" ->
+                InstalledChangelog(
+                    version = "2.3.1",
+                    items = listOf(
+                        ChangelogItem(
+                            title = "Fix 5G explains what Shizuku can do",
+                            detail = "Without root, Fix 5G still turns on VoLTE, VoNR, the LTE+ icon, LTE+ and 5G. The card now says, for your phone and SIM, whether that is enough: on a Pixel 6 to 8 it is; a Pixel 10 in Sri Lanka also needs the 5G band patch, which needs root.",
+                            tone = ChangelogTone.FEATURE,
+                        ),
+                        ChangelogItem(
+                            title = "Ready for Android 18",
+                            detail = "Hidden system calls that changed in Android 15 to 17 now fall back safely if Android 18 changes them again, instead of crashing. Tested on Android 17; Android 18 Beta 1 is not yet tested.",
+                            tone = ChangelogTone.IMPROVEMENT,
+                        ),
+                        ChangelogItem(
+                            title = "Hidden-API access requested once",
+                            detail = "The app no longer asks Android for hidden-API access several times per launch, which Android 17 warns a future release will reject.",
+                            tone = ChangelogTone.FIX,
+                        ),
+                    ),
+                )
             "2.3" ->
                 InstalledChangelog(
                     version = "2.3",

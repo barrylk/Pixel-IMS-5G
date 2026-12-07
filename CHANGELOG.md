@@ -1,5 +1,12 @@
 # Changelog
 
+### 2.3.1 - Shizuku guidance for Fix 5G, Android 18 groundwork
+
+- Fix 5G tells Shizuku users what their phone needs: Pixel 6 to 8 are covered by the carrier settings; a Pixel 10 in Sri Lanka needs root for the 5G band patch; Pixel 9 / 10 elsewhere need root to check. Shizuku cannot read or mount modem files (verified on a Pixel 7 Pro, Android 17, as uid 2000 / `u:r:shell:s0`).
+- Hidden telephony calls (SIM lookups, network-type mask, carrier config read and root write) fall back to a name-and-type match if Android 18 changes their signatures, instead of crashing.
+- Hidden-API access is requested once per process (Android 17 warned that repeat requests will be rejected).
+- See the [release notes](.github/release-notes/v2.3.1.md).
+
 ### 2.3 - Fix 5G, Pixel 10 Pro XL 5G fixed, Clear Glass
 
 - New **Fix 5G on this device** button on Home: checks whether the phone tells the tower its 5G bands, then turns on VoLTE, VoNR, the LTE+ icon, LTE+ and 5G NSA + SA and installs only the modem patches the phone needs.
