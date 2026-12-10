@@ -1,5 +1,6 @@
 package dev.bluehouse.enablevolte.pages
 
+import dev.bluehouse.enablevolte.ui.icons.AppIcons
 import android.app.Application
 import android.app.StatusBarManager
 import android.content.ComponentName
@@ -31,11 +32,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.material.icons.rounded.SignalCellularAlt
 import dev.bluehouse.enablevolte.components.IosColors
 import dev.bluehouse.enablevolte.components.IconTile
-import androidx.compose.material.icons.filled.SignalCellularAlt
-import androidx.compose.material.icons.Icons
 import dev.bluehouse.enablevolte.components.IconDot
 import dev.bluehouse.enablevolte.components.Chevron
 import androidx.compose.ui.platform.LocalContext
@@ -297,7 +295,7 @@ fun Config(
                 bandsLabel,
                 subtitle = "Choose the LTE and 5G bands this SIM may use",
                 onClick = { navController.navigate("bands/$subId") },
-                leading = { IconTile(Icons.Rounded.SignalCellularAlt, IosColors.green) },
+                leading = { IconTile(AppIcons.SignalCellularAlt, IosColors.green) },
             ) { Chevron() }
         }
 

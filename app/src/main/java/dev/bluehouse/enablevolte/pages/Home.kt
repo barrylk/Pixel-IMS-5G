@@ -1,5 +1,6 @@
 package dev.bluehouse.enablevolte.pages
 
+import dev.bluehouse.enablevolte.ui.icons.AppIcons
 import android.content.pm.PackageManager
 import android.telephony.SubscriptionInfo
 import androidx.compose.foundation.layout.Column
@@ -9,8 +10,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.MenuBook
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -221,7 +220,7 @@ fun Home(navController: NavController) {
             PremiumActionRow(
                 title = stringResource(R.string.open_how_to_use),
                 subtitle = stringResource(R.string.how_to_use_summary),
-                icon = Icons.Filled.MenuBook,
+                icon = AppIcons.MenuBook,
                 onClick = { navController.navigate("home/how-to") },
             )
         }

@@ -1,13 +1,12 @@
 package dev.bluehouse.enablevolte.pages
 
+import dev.bluehouse.enablevolte.ui.icons.AppIcons
 import android.telephony.SubscriptionInfo
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -46,7 +45,7 @@ fun ControlsHub(
             modifier = Modifier.padding(horizontal = 16.dp).verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            PageTitle(title)
+            PageTitle(title, brand = true)
             NoteBox(stringResource(R.string.controls_no_sim), StatusTone.DANGER)
             NoteBox(stringResource(R.string.controls_safety_note), StatusTone.WARNING)
             BottomBarSpacer()
@@ -55,8 +54,8 @@ fun ControlsHub(
     }
 
     Config(navController, selected.subscriptionId) { onRefresh ->
-        PageTitle(title) {
-            GlassIconButton(Icons.Filled.Refresh, "Refresh", onRefresh)
+        PageTitle(title, brand = true) {
+            GlassIconButton(AppIcons.Refresh, "Refresh", onRefresh)
         }
         SimPicker(
             items = subscriptions.map { it.subscriptionId to it.uniqueName },

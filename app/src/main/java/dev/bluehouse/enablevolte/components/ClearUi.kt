@@ -175,6 +175,8 @@ private val NavBarHeight = 44.dp
 fun PageTitle(
     title: String,
     modifier: Modifier = Modifier,
+    /** Show the "Pixel IMS 5G · Built by Nadeeja Nirmala" header above the title (main tabs). */
+    brand: Boolean = false,
     trailing: @Composable RowScope.() -> Unit = {},
 ) {
     val nav = LocalNavBar.current
@@ -198,6 +200,7 @@ fun PageTitle(
     Column(modifier.fillMaxWidth()) {
         Spacer(Modifier.windowInsetsTopHeight(WindowInsets.statusBars))
         Spacer(Modifier.height(NavBarHeight))
+        if (brand) BrandHeader(Modifier.padding(start = 4.dp, bottom = 8.dp))
         Text(
             title,
             style = IosType.LargeTitle,

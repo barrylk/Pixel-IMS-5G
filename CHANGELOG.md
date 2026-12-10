@@ -1,5 +1,13 @@
 # Changelog
 
+### 2.3.2 - Root & 5G guide, Built by Nadeeja Nirmala, new icons
+
+- The [Pixel IMS 5G guide](https://barrylk.github.io/pixel-ims-5g-guide/) (firmware finder, Magisk / KernelSU Next rooting, Play Integrity, 5G setup) opens from Home, About and the Fix 5G card when the phone needs root.
+- The main tabs show "Pixel IMS 5G · Built by Nadeeja Nirmala" with the NN mark; About opens with the NN logo, drawn as a vector so it reads in light and dark.
+- Lucide line icons (ISC) across the app, matching the guide; About rebuilt in the Clear Glass style with website, GitHub, Facebook and LinkedIn links.
+- Fixes: the first tab is labelled Home to match its page; About's download, bug-report and notification rows no longer all use the gear icon.
+- See the [release notes](.github/release-notes/v2.3.2.md).
+
 ### 2.3.1 - Shizuku guidance for Fix 5G, Android 18 groundwork
 
 - Fix 5G tells Shizuku users what their phone needs: Pixel 6 to 8 are covered by the carrier settings; a Pixel 10 in Sri Lanka needs root for the 5G band patch; Pixel 9 / 10 elsewhere need root to check. Shizuku cannot read or mount modem files (verified on a Pixel 7 Pro, Android 17, as uid 2000 / `u:r:shell:s0`).

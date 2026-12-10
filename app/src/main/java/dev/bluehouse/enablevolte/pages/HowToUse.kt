@@ -1,5 +1,6 @@
 package dev.bluehouse.enablevolte.pages
 
+import dev.bluehouse.enablevolte.ui.icons.AppIcons
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -9,9 +10,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.AdminPanelSettings
-import androidx.compose.material.icons.filled.PhoneAndroid
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -50,7 +48,7 @@ fun HowToUse() {
             steps = stringResource(R.string.how_to_root_5g_steps),
             note = stringResource(R.string.how_to_root_5g_note),
             accent = Good,
-            icon = Icons.Filled.AdminPanelSettings,
+            icon = AppIcons.AdminPanelSettings,
         )
         FiveGGuideCard(
             badge = stringResource(R.string.how_to_shizuku_badge),
@@ -59,7 +57,7 @@ fun HowToUse() {
             note = stringResource(R.string.how_to_shizuku_5g_note),
             accent = Signal,
             noteColor = Fair,
-            icon = Icons.Filled.PhoneAndroid,
+            icon = AppIcons.PhoneAndroid,
         )
         HeaderText(stringResource(R.string.how_to_use))
         HowToCard(R.string.how_to_home_title, R.string.how_to_home_body)

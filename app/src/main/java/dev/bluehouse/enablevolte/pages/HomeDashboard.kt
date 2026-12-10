@@ -1,5 +1,6 @@
 package dev.bluehouse.enablevolte.pages
 
+import dev.bluehouse.enablevolte.ui.icons.AppIcons
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -11,28 +12,14 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.MenuBook
-import androidx.compose.material.icons.filled.Info
-import androidx.compose.material.icons.filled.PowerSettingsNew
-import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.material.icons.rounded.PowerSettingsNew
-import androidx.compose.material.icons.automirrored.rounded.MenuBook
-import androidx.compose.material.icons.rounded.Insights
-import androidx.compose.material.icons.rounded.SignalCellularAlt
-import androidx.compose.material.icons.rounded.Tune
-import androidx.compose.material.icons.rounded.Favorite
 import dev.bluehouse.enablevolte.components.IconRowDivider
 import dev.bluehouse.enablevolte.components.IosColors
 import dev.bluehouse.enablevolte.components.IconTile
-import androidx.compose.material.icons.filled.SignalCellularAlt
-import androidx.compose.material.icons.filled.Insights
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -82,6 +69,7 @@ internal fun HomeDashboard(
     fixContent: (@Composable () -> Unit)? = null,
 ) {
     val actions = LocalAppActions.current
+    val context = androidx.compose.ui.platform.LocalContext.current
     val selected = sims.firstOrNull { it.id == selectedId }
     val setupChecks = ui.checks.filterNot { it.id == "endc" || it.id == "ims_reg" }
     val refreshing = ui.loading || ui.refreshing
@@ -100,9 +88,9 @@ internal fun HomeDashboard(
         Modifier.fillMaxSize().padding(horizontal = 14.dp).verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        PageTitle("Home") {
+        PageTitle("Home", brand = true) {
             GlassIconButton(
-                Icons.Filled.Refresh,
+                AppIcons.Refresh,
                 "Check now",
                 {
                     actions.onReload()
@@ -111,7 +99,7 @@ internal fun HomeDashboard(
                 enabled = ui.busyFix == null,
                 busy = refreshing,
             )
-            GlassIconButton(Icons.Filled.Info, "About", actions.onAbout)
+            GlassIconButton(AppIcons.Info, "About", actions.onAbout)
         }
         SimPicker(
             items = sims.map { it.id to "${it.name} · SIM ${it.slot}" },
@@ -230,7 +218,7 @@ internal fun HomeDashboard(
                 "Controls",
                 subtitle = "Carrier settings for a SIM",
                 onClick = { onNavigate("controls") },
-                leading = { IconTile(Icons.Rounded.Tune, IosColors.gray) },
+                leading = { IconTile(AppIcons.Tune, IosColors.gray) },
             ) { Chevron() }
             if (selectedId != null) {
                 IconRowDivider()
@@ -238,7 +226,7 @@ internal fun HomeDashboard(
                     "Bands",
                     subtitle = "LTE and 5G bands for this SIM",
                     onClick = { onNavigate("bands/$selectedId") },
-                    leading = { IconTile(Icons.Rounded.SignalCellularAlt, IosColors.green) },
+                    leading = { IconTile(AppIcons.SignalCellularAlt, IosColors.green) },
                 ) { Chevron() }
             }
             IconRowDivider()
@@ -246,21 +234,28 @@ internal fun HomeDashboard(
                 "Deep diagnostics",
                 subtitle = "Attach trace, physical channels, carrier settings",
                 onClick = { onNavigate("network/diagnostics") },
-                leading = { IconTile(Icons.Rounded.Insights, IosColors.indigo) },
+                leading = { IconTile(AppIcons.Insights, IosColors.indigo) },
             ) { Chevron() }
             IconRowDivider()
             ListRow(
                 "Fund this project",
                 subtitle = "Support new fixes and devices · Special thanks",
                 onClick = actions.onAbout,
-                leading = { IconTile(Icons.Rounded.Favorite, IosColors.pink) },
+                leading = { IconTile(AppIcons.Favorite, IosColors.pink) },
+            ) { Chevron() }
+            IconRowDivider()
+            ListRow(
+                "Root & 5G guide",
+                subtitle = "Firmware, rooting, Play Integrity and 5G setup",
+                onClick = { dev.bluehouse.enablevolte.UpdateManager.open(context, GUIDE_URL) },
+                leading = { IconTile(AppIcons.Terminal, IosColors.indigo) },
             ) { Chevron() }
             IconRowDivider()
             ListRow(
                 "How to use",
                 subtitle = "Setup, states, troubleshooting",
                 onClick = { onNavigate("home/how-to") },
-                leading = { IconTile(Icons.AutoMirrored.Rounded.MenuBook, IosColors.blue) },
+                leading = { IconTile(AppIcons.MenuBook, IosColors.blue) },
             ) { Chevron() }
             if (actions.restoreAvailable) {
                 IconRowDivider()
@@ -268,7 +263,7 @@ internal fun HomeDashboard(
                     "Restore and reboot",
                     subtitle = "Undo applied changes",
                     onClick = actions.onRestore,
-                    leading = { IconTile(Icons.Rounded.PowerSettingsNew, IosColors.red) },
+                    leading = { IconTile(AppIcons.PowerSettingsNew, IosColors.red) },
                 ) { Chevron() }
             }
         }
