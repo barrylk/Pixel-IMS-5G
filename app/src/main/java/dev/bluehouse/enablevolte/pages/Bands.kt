@@ -1,5 +1,6 @@
 package dev.bluehouse.enablevolte.pages
 
+import dev.bluehouse.enablevolte.ui.icons.AppIcons
 import android.util.Log
 import android.widget.Toast
 import androidx.compose.foundation.layout.Arrangement
@@ -11,8 +12,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
@@ -126,7 +125,7 @@ private fun BandPicker(
                 // tone rather than a hard-coded green block.
                 label = { Text("$prefix$band", style = NumericSmallTextStyle) },
                 leadingIcon = if (band in selected) {
-                    { Icon(Icons.Filled.Check, contentDescription = null) }
+                    { Icon(AppIcons.Check, contentDescription = null) }
                 } else null,
                 colors = FilterChipDefaults.filterChipColors(
                     containerColor = if (hasSignal) signalTone.copy(alpha = 0.16f) else MaterialTheme.colorScheme.surfaceContainerHigh,

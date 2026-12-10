@@ -1,5 +1,6 @@
 package dev.bluehouse.enablevolte.pages
 
+import dev.bluehouse.enablevolte.ui.icons.AppIcons
 import android.app.Application
 import android.telephony.SubscriptionInfo
 import androidx.compose.animation.AnimatedVisibility
@@ -12,25 +13,16 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material.icons.filled.Info
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.material.icons.rounded.Info
-import androidx.compose.material.icons.rounded.Analytics
-import androidx.compose.material.icons.rounded.History
-import androidx.compose.material.icons.rounded.CellTower
-import androidx.compose.material.icons.rounded.Insights
 import androidx.compose.ui.text.style.TextOverflow
 import dev.bluehouse.enablevolte.ui.theme.IosType
 import dev.bluehouse.enablevolte.components.IconRowDivider
 import dev.bluehouse.enablevolte.components.IosColors
 import dev.bluehouse.enablevolte.components.IconTile
-import androidx.compose.material.icons.filled.Insights
 import dev.bluehouse.enablevolte.components.IconDot
 import dev.bluehouse.enablevolte.components.GlassIconButton
 import androidx.compose.ui.graphics.Color
@@ -89,7 +81,7 @@ fun NetworkPage(subscriptions: List<SubscriptionInfo>, navController: NavControl
     val sub = subscriptions.firstOrNull { it.subscriptionId == selectedId } ?: subscriptions.firstOrNull()
     if (sub == null) {
         Column(Modifier.padding(horizontal = 14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            PageTitle("Network")
+            PageTitle("Network", brand = true)
             NoteBox("No active SIM. Insert or enable a SIM to monitor its network.", StatusTone.NEUTRAL)
         }
         return
@@ -141,8 +133,8 @@ fun NetworkPage(subscriptions: List<SubscriptionInfo>, navController: NavControl
     val clarityTone = when { clarity == null -> StatusTone.NEUTRAL; clarity >= 10 -> StatusTone.SUCCESS; clarity >= 0 -> StatusTone.WARNING; else -> StatusTone.DANGER }
 
     Column(Modifier.fillMaxSize().padding(horizontal = 16.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        PageTitle("Network") {
-            GlassIconButton(Icons.Filled.Insights, "Deep diagnostics", { navController.navigate("network/diagnostics") })
+        PageTitle("Network", brand = true) {
+            GlassIconButton(AppIcons.Insights, "Deep diagnostics", { navController.navigate("network/diagnostics") })
             GlassPill(if (ui.sampling) "Live" else "Paused", if (ui.sampling && ui.available) good else caution) {
                 userPaused = !userPaused
                 if (userPaused) vm.stop() else vm.start()
@@ -274,16 +266,16 @@ fun NetworkPage(subscriptions: List<SubscriptionInfo>, navController: NavControl
                 "Deep diagnostics",
                 subtitle = "Attach trace, physical channels, carrier settings",
                 onClick = { navController.navigate("network/diagnostics") },
-                leading = { IconTile(Icons.Rounded.Insights, IosColors.indigo) },
+                leading = { IconTile(AppIcons.Insights, IosColors.indigo) },
             ) { Chevron() }
             IconRowDivider()
-            ListRow("Nearby and other measured cells", subtitle = "${ui.neighbours.size} cells, not part of this SIM's carriers", onClick = { sheet = nearbyListSheet(ui) }, leading = { IconTile(Icons.Rounded.CellTower, IosColors.teal) }) { Chevron() }
+            ListRow("Nearby and other measured cells", subtitle = "${ui.neighbours.size} cells, not part of this SIM's carriers", onClick = { sheet = nearbyListSheet(ui) }, leading = { IconTile(AppIcons.CellTower, IosColors.teal) }) { Chevron() }
             IconRowDivider()
-            ListRow("Connection history", subtitle = "${ui.events.size} changes this session", onClick = { sheet = historySheet(ui, vm::clearLog) }, leading = { IconTile(Icons.Rounded.History, IosColors.orange) }) { Chevron() }
+            ListRow("Connection history", subtitle = "${ui.events.size} changes this session", onClick = { sheet = historySheet(ui, vm::clearLog) }, leading = { IconTile(AppIcons.History, IosColors.orange) }) { Chevron() }
             IconRowDivider()
-            ListRow("All measurements", subtitle = "Every value the modem reports", onClick = { sheet = allMeasurementsSheet(ui, name) }, leading = { IconTile(Icons.Rounded.Analytics, IosColors.purple) }) { Chevron() }
+            ListRow("All measurements", subtitle = "Every value the modem reports", onClick = { sheet = allMeasurementsSheet(ui, name) }, leading = { IconTile(AppIcons.Analytics, IosColors.purple) }) { Chevron() }
             IconRowDivider()
-            ListRow("How to read the measurements", onClick = { sheet = guideSheet() }, leading = { IconTile(Icons.Rounded.Info, IosColors.blue) }) { Chevron() }
+            ListRow("How to read the measurements", onClick = { sheet = guideSheet() }, leading = { IconTile(AppIcons.Info, IosColors.blue) }) { Chevron() }
         }
         if (ui.lastSampleAt > 0) Text("${if (ui.sampling && ui.available) "Updated" else "Last reading"} ${SimpleDateFormat("HH:mm:ss", Locale.getDefault()).format(Date(ui.lastSampleAt))} · ${ui.serviceState}", fontSize = 11.sp, color = muted, modifier = Modifier.padding(horizontal = 6.dp))
         PageEnd()

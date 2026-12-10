@@ -1,5 +1,6 @@
 package dev.bluehouse.enablevolte.pages
 
+import dev.bluehouse.enablevolte.ui.icons.AppIcons
 import android.telephony.CarrierConfigManager
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -16,13 +17,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.Clear
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material3.AlertDialogDefaults
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -233,11 +227,11 @@ fun MultiValueEditor(
                                 data = data.copy(rawValue = newItems)
                             }
                         }
-                        IconButton(onClick = { editIndex = -1 }) { Icon(imageVector = Icons.Filled.Close, contentDescription = "") }
+                        IconButton(onClick = { editIndex = -1 }) { Icon(imageVector = AppIcons.Close, contentDescription = "") }
                         IconButton(onClick = {
                             onUpdate(items)
                             editIndex = -1
-                        }) { Icon(imageVector = Icons.Filled.CheckCircle, contentDescription = "") }
+                        }) { Icon(imageVector = AppIcons.CheckCircle, contentDescription = "") }
                     } else {
                         Text(
                             it.toString(),
@@ -245,12 +239,12 @@ fun MultiValueEditor(
                             fontFamily = FontFamily.Monospace,
                             modifier = Modifier.weight(1f, fill = true),
                         )
-                        IconButton(onClick = { editIndex = index }) { Icon(imageVector = Icons.Filled.Edit, contentDescription = "") }
+                        IconButton(onClick = { editIndex = index }) { Icon(imageVector = AppIcons.Edit, contentDescription = "") }
                         IconButton(onClick = {
                             val newItems = items.removeAt(index)
                             data = data.copy(rawValue = newItems)
                             onUpdate(items)
-                        }) { Icon(imageVector = Icons.Filled.Delete, contentDescription = "") }
+                        }) { Icon(imageVector = AppIcons.Delete, contentDescription = "") }
                     }
                 }
                 Divider()
@@ -261,7 +255,7 @@ fun MultiValueEditor(
             IconButton(onClick = {
                 val newItems = items.append(null)
                 data = data.copy(rawValue = newItems)
-            }) { Icon(imageVector = Icons.Filled.Add, contentDescription = "") }
+            }) { Icon(imageVector = AppIcons.Add, contentDescription = "") }
         }
     }
 }
@@ -428,7 +422,7 @@ fun Editor(subId: Int) {
                     trailingIcon = {
                         if (searchKeyword.isNotEmpty()) {
                             IconButton({ searchKeyword = "" }) {
-                                Icon(Icons.Filled.Clear, contentDescription = "Localized description")
+                                Icon(AppIcons.Clear, contentDescription = "Localized description")
                             }
                         }
                     },

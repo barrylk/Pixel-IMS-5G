@@ -1,5 +1,6 @@
 package dev.bluehouse.enablevolte.components
 
+import dev.bluehouse.enablevolte.ui.icons.AppIcons
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -9,11 +10,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.AutoAwesome
-import androidx.compose.material.icons.filled.Build
-import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.Info
 import androidx.compose.material3.BasicAlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -68,7 +64,7 @@ fun WhatsNewDialog(
                         contentColor = MaterialTheme.colorScheme.primary,
                     ) {
                         Icon(
-                            Icons.Filled.AutoAwesome,
+                            AppIcons.AutoAwesome,
                             contentDescription = null,
                             modifier = Modifier.padding(12.dp),
                         )
@@ -149,8 +145,8 @@ private fun ChangelogCard(item: ChangelogItem) {
 @Composable
 private fun changelogStyle(tone: ChangelogTone): Pair<Color, ImageVector> =
     when (tone) {
-        ChangelogTone.FEATURE -> MaterialTheme.colorScheme.primary to Icons.Filled.AutoAwesome
-        ChangelogTone.IMPROVEMENT -> MaterialTheme.colorScheme.tertiary to Icons.Filled.Build
-        ChangelogTone.FIX -> Good to Icons.Filled.CheckCircle
-        ChangelogTone.IMPORTANT -> Fair to Icons.Filled.Info
+        ChangelogTone.FEATURE -> MaterialTheme.colorScheme.primary to AppIcons.AutoAwesome
+        ChangelogTone.IMPROVEMENT -> MaterialTheme.colorScheme.tertiary to AppIcons.Build
+        ChangelogTone.FIX -> Good to AppIcons.CheckCircle
+        ChangelogTone.IMPORTANT -> Fair to AppIcons.Info
     }

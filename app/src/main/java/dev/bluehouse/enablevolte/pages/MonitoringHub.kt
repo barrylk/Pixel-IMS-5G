@@ -1,5 +1,6 @@
 package dev.bluehouse.enablevolte.pages
 
+import dev.bluehouse.enablevolte.ui.icons.AppIcons
 import android.Manifest
 import android.content.Context
 import android.content.pm.PackageManager
@@ -21,8 +22,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.WifiOff
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
@@ -131,7 +130,7 @@ fun MonitoringHub(subscriptions: List<SubscriptionInfo>) {
                     verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
                 ) {
                     Icon(
-                        Icons.Filled.WifiOff,
+                        AppIcons.WifiOff,
                         contentDescription = null,
                         tint = MaterialTheme.colorScheme.primary,
                     )

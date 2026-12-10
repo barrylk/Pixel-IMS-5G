@@ -21,6 +21,32 @@ data class InstalledChangelog(
 object ReleaseChangelogCatalog {
     fun forVersion(version: String): InstalledChangelog? =
         when (version.removePrefix("v")) {
+            "2.3.2" ->
+                InstalledChangelog(
+                    version = "2.3.2",
+                    items = listOf(
+                        ChangelogItem(
+                            title = "Root & 5G guide in the app",
+                            detail = "The Pixel IMS 5G guide (firmware finder, rooting with Magisk or KernelSU Next, Play Integrity and 5G setup) opens from Home, About and the Fix 5G card when your phone needs root.",
+                            tone = ChangelogTone.FEATURE,
+                        ),
+                        ChangelogItem(
+                            title = "Built by Nadeeja Nirmala",
+                            detail = "The main tabs carry the Pixel IMS 5G name with the Built by Nadeeja Nirmala signature again, and About opens with the NN logo.",
+                            tone = ChangelogTone.IMPROVEMENT,
+                        ),
+                        ChangelogItem(
+                            title = "New icons and a cleaner About page",
+                            detail = "Line icons across the app, matching the guide, and an About page rebuilt in the Clear Glass style with website, GitHub, Facebook and LinkedIn links.",
+                            tone = ChangelogTone.IMPROVEMENT,
+                        ),
+                        ChangelogItem(
+                            title = "Fixes",
+                            detail = "The first tab is labelled Home to match its page, and About's download, bug report and notification rows have their own icons instead of a gear.",
+                            tone = ChangelogTone.FIX,
+                        ),
+                    ),
+                )
             "2.3.1" ->
                 InstalledChangelog(
                     version = "2.3.1",

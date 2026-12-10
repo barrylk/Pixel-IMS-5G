@@ -1,5 +1,6 @@
 package dev.bluehouse.enablevolte.components
 
+import dev.bluehouse.enablevolte.ui.icons.AppIcons
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -14,11 +15,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Memory
-import androidx.compose.material.icons.filled.RestartAlt
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
@@ -227,7 +223,7 @@ fun RegionalPatchCard(
                     Modifier.size(42.dp).background(tone.copy(alpha = 0.16f), RoundedCornerShape(14.dp)),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Icon(Icons.Filled.Memory, contentDescription = null, tint = tone, modifier = Modifier.size(22.dp))
+                    Icon(AppIcons.Memory, contentDescription = null, tint = tone, modifier = Modifier.size(22.dp))
                 }
                 Spacer(Modifier.width(14.dp))
                 Column(Modifier.weight(1f)) {
@@ -374,7 +370,7 @@ private fun PatchConfirmDialog(action: RegionalPatchAction, viewModel: RegionalP
     val install = action == RegionalPatchAction.INSTALL
     AlertDialog(
         onDismissRequest = viewModel::cancelConfirmation,
-        icon = { Icon(Icons.Filled.Memory, contentDescription = null) },
+        icon = { Icon(AppIcons.Memory, contentDescription = null) },
         title = {
             Text(stringResource(if (install) R.string.regional_patch_confirm_title else R.string.regional_patch_remove_confirm_title))
         },
@@ -411,7 +407,7 @@ private fun StatusGlyph(ok: Boolean, tone: Color) {
         Modifier.size(24.dp).background(tone.copy(alpha = 0.16f), CircleShape),
         contentAlignment = Alignment.Center,
     ) {
-        Icon(if (ok) Icons.Filled.Check else Icons.Filled.Close, contentDescription = null, tint = tone, modifier = Modifier.size(14.dp))
+        Icon(if (ok) AppIcons.Check else AppIcons.Close, contentDescription = null, tint = tone, modifier = Modifier.size(14.dp))
     }
 }
 
@@ -425,7 +421,7 @@ private fun Prerequisite(label: String, ok: Boolean) {
             .padding(horizontal = 8.dp, vertical = 5.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(if (ok) Icons.Filled.Check else Icons.Filled.Close, contentDescription = null, tint = tone, modifier = Modifier.size(12.dp))
+        Icon(if (ok) AppIcons.Check else AppIcons.Close, contentDescription = null, tint = tone, modifier = Modifier.size(12.dp))
         Spacer(Modifier.width(4.dp))
         Text(label, style = MaterialTheme.typography.labelMedium, color = tone)
     }

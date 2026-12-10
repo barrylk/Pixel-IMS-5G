@@ -1,5 +1,6 @@
 package dev.bluehouse.enablevolte
 
+import dev.bluehouse.enablevolte.ui.icons.AppIcons
 import android.Manifest
 import android.content.Context
 import android.content.Intent
@@ -36,19 +37,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.BrightnessAuto
-import androidx.compose.material.icons.filled.DarkMode
-import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.Info
-import androidx.compose.material.icons.filled.LightMode
-import androidx.compose.material.icons.filled.PowerSettingsNew
-import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material.icons.filled.Science
-import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material.icons.filled.SignalCellularAlt
-import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -85,10 +73,6 @@ import dev.bluehouse.enablevolte.components.NavBarState
 import dev.bluehouse.enablevolte.components.LocalNavBar
 import dev.bluehouse.enablevolte.components.IosNavBar
 import androidx.compose.ui.unit.IntOffset
-import androidx.compose.material.icons.rounded.Science
-import androidx.compose.material.icons.rounded.SignalCellularAlt
-import androidx.compose.material.icons.rounded.Tune
-import androidx.compose.material.icons.rounded.Home
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.fadeOut
@@ -504,7 +488,7 @@ fun PixelIMSApp(
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
                         if (currentBackStackEntry?.destination?.depth?.let { it > 1 } == true) {
-                            GlassIconButton(Icons.AutoMirrored.Filled.ArrowBack, "Go back", { navController.popBackStack() })
+                            GlassIconButton(AppIcons.ArrowBack, "Go back", { navController.popBackStack() })
                         }
                         Text(
                             currentBackStackEntry?.destination?.label?.toString() ?: stringResource(R.string.app_name),
@@ -522,10 +506,10 @@ fun PixelIMSApp(
                 if (currentRoute in BAR_ROUTES) {
                     val currentDestination = currentBackStackEntry?.destination
                     val items = arrayListOf(
-                        Screen("home", stringResource(R.string.setup), Icons.Rounded.Home),
-                        Screen("controls", stringResource(R.string.controls), Icons.Rounded.Tune),
-                        Screen("network", stringResource(R.string.network), Icons.Rounded.SignalCellularAlt),
-                        Screen("field-test", stringResource(R.string.field_test_short), Icons.Rounded.Science),
+                        Screen("home", stringResource(R.string.home), AppIcons.Home),
+                        Screen("controls", stringResource(R.string.controls), AppIcons.Tune),
+                        Screen("network", stringResource(R.string.network), AppIcons.SignalCellularAlt),
+                        Screen("field-test", stringResource(R.string.field_test_short), AppIcons.Science),
                     )
                     val inst = LocalInstrument.current
                     val barShape = RoundedCornerShape(30.dp)

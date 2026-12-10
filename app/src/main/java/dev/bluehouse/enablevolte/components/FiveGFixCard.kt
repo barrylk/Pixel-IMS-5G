@@ -1,5 +1,6 @@
 package dev.bluehouse.enablevolte.components
 
+import dev.bluehouse.enablevolte.ui.icons.AppIcons
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -7,11 +8,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Bolt
-import androidx.compose.material.icons.rounded.Memory
-import androidx.compose.material.icons.rounded.SettingsSuggest
-import androidx.compose.material.icons.rounded.Storage
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
@@ -103,6 +99,15 @@ internal fun FiveGFixContent(
             enabled = !busy && !ui.loading && ui.plmn != null,
             modifier = Modifier.fillMaxWidth(),
         )
+        if (!ui.rootMode && shizukuNote != ShizukuFiveGNote.SETTINGS_ENOUGH) {
+            val context = androidx.compose.ui.platform.LocalContext.current
+            Spacer(Modifier.size(6.dp))
+            TonalPillButton(
+                "Open the root & 5G guide",
+                { dev.bluehouse.enablevolte.UpdateManager.open(context, dev.bluehouse.enablevolte.pages.GUIDE_URL) },
+                Modifier.fillMaxWidth(),
+            )
+        }
         if (ui.rebootNeeded) {
             Spacer(Modifier.size(6.dp))
             TonalPillButton("Reboot now", { onRequest(FiveGFixAction.REBOOT) }, Modifier.fillMaxWidth(), enabled = !busy)
@@ -118,14 +123,14 @@ internal fun FiveGFixContent(
         ListRow(
             "Carrier settings",
             subtitle = "VoLTE, VoNR, LTE+ icon, LTE+ and 5G NSA + SA for this SIM. Works with root or Shizuku.",
-            leading = { IconTile(Icons.Rounded.SettingsSuggest, IosColors.blue) },
+            leading = { IconTile(AppIcons.SettingsSuggest, IosColors.blue) },
         ) { StatusPill("Always", StatusTone.ACCENT) }
         IconRowDivider()
         val carrier = ui.carrier
         ListRow(
             "Carrier database fix",
             subtitle = "The original fix (cfg.db) used on Pixel 6, 6a, 7, 7 Pro, 7a and 8.",
-            leading = { IconTile(Icons.Rounded.Storage, IosColors.indigo) },
+            leading = { IconTile(AppIcons.Storage, IosColors.indigo) },
         ) {
             when {
                 !ui.rootMode -> StatusPill("Root", StatusTone.NEUTRAL)
@@ -142,7 +147,7 @@ internal fun FiveGFixContent(
         ListRow(
             "5G band patch",
             subtitle = "New for Pixel 9 and 10: lists your country under a 5G capability profile so the modem tells the tower its 5G bands.",
-            leading = { IconTile(Icons.Rounded.Memory, IosColors.green) },
+            leading = { IconTile(AppIcons.Memory, IosColors.green) },
         ) {
             when {
                 !ui.rootMode -> StatusPill("Root", StatusTone.NEUTRAL)
@@ -158,7 +163,7 @@ internal fun FiveGFixContent(
         ListRow(
             if (showManual) "Hide manual patches" else "Manual patches",
             subtitle = "Install one patch, both, or remove them",
-            leading = { IconTile(Icons.Rounded.Bolt, IosColors.orange) },
+            leading = { IconTile(AppIcons.Bolt, IosColors.orange) },
             onClick = { showManual = !showManual },
         ) {
             if (busy && ui.busy != FiveGFixAction.AUTO) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp) else Chevron()

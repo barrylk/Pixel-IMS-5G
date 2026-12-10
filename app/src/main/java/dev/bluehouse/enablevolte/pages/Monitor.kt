@@ -1,5 +1,6 @@
 package dev.bluehouse.enablevolte.pages
 
+import dev.bluehouse.enablevolte.ui.icons.AppIcons
 import android.content.Context
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
@@ -16,9 +17,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.SignalCellularAlt
-import androidx.compose.material.icons.filled.Wifi
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
@@ -124,12 +122,12 @@ fun Monitor(subscriptions: List<SubscriptionInfo>) {
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        StatusPill(data.displayTechnology, Icons.Filled.SignalCellularAlt)
+                        StatusPill(data.displayTechnology, AppIcons.SignalCellularAlt)
                         if (data.usingCarrierAggregation) {
-                            StatusPill(stringResource(R.string.lte_plus_active), Icons.Filled.SignalCellularAlt)
+                            StatusPill(stringResource(R.string.lte_plus_active), AppIcons.SignalCellularAlt)
                         }
                         if (data.imsRegistered && data.imsTransport == "IWLAN") {
-                            StatusPill(stringResource(R.string.vowifi), Icons.Filled.Wifi)
+                            StatusPill(stringResource(R.string.vowifi), AppIcons.Wifi)
                         }
                     }
                     KeyValue(stringResource(R.string.service_state), data.serviceState)

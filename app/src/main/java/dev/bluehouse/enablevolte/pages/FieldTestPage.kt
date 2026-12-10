@@ -1,5 +1,6 @@
 package dev.bluehouse.enablevolte.pages
 
+import dev.bluehouse.enablevolte.ui.icons.AppIcons
 import android.content.Intent
 import android.telephony.SubscriptionInfo
 import android.text.format.Formatter
@@ -10,12 +11,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Bolt
-import androidx.compose.material.icons.filled.Description
-import androidx.compose.material.icons.filled.Science
-import androidx.compose.material.icons.filled.Share
-import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
@@ -253,7 +248,7 @@ fun FieldTestPage(subscriptions: List<SubscriptionInfo>) {
         modifier = Modifier.padding(horizontal = 16.dp).verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        PageTitle(stringResource(R.string.field_test_short))
+        PageTitle(stringResource(R.string.field_test_short), brand = true)
         SimPicker(
             items = subscriptions.map { it.subscriptionId to it.uniqueName },
             selectedId = selectedSubscription?.subscriptionId,
@@ -650,7 +645,7 @@ private fun Pixel10FieldRunPanel(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    Icon(Icons.Filled.Speed, null, tint = MaterialTheme.colorScheme.primary)
+                    Icon(AppIcons.Speed, null, tint = MaterialTheme.colorScheme.primary)
                     Text(stringResource(R.string.p10_run_title), style = MaterialTheme.typography.titleLarge)
                 }
                 PremiumStatusChip(stringResource(R.string.p10_run_chip), StatusTone.ACCENT)
@@ -726,7 +721,7 @@ private fun Pixel10FieldRunPanel(
                     },
                     modifier = Modifier.fillMaxWidth(),
                 ) {
-                    Icon(Icons.Filled.Share, contentDescription = null)
+                    Icon(AppIcons.Share, contentDescription = null)
                     Text(stringResource(R.string.p10_run_share))
                 }
             }
