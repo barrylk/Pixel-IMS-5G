@@ -145,7 +145,7 @@ Developed by **Nadeeja Nirmala**.
 
 ### Fund this project
 
-Pixel IMS 5G is free and always will be. Behind each fix are late nights, borrowed phones and long walks to the nearest 5G tower to test one more time. If this app gave you back calls, LTE+ or 5G, your support, big or small, keeps it going.
+Pixel IMS 5G has been free from the start. Behind each fix are late nights, borrowed phones and long walks to the nearest 5G tower to test one more time. If this app gave you back calls, LTE+ or 5G, your support, big or small, keeps it going.
 
 **Current goal:** a better development setup, so new fixes, new Pixels and new features reach you faster.
 

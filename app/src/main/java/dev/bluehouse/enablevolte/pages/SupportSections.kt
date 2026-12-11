@@ -70,7 +70,7 @@ fun SupportSections() {
     ContentCard {
         Text("Built by one person, for all of us", style = IosType.Headline)
         Text(
-            "Pixel IMS 5G is free and always will be. It started as a way to get VoLTE and 5G working on Pixels " +
+            "Pixel IMS 5G has been free from the start. It started as a way to get VoLTE and 5G working on Pixels " +
                 "in Sri Lanka, and it grew because of you: every bug report, every tester, every \"it works now!\" message.",
             style = IosType.Subhead,
             color = IosColors.secondaryLabel,
