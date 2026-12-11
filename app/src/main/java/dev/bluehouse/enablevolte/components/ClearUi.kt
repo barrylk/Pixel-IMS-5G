@@ -1,5 +1,6 @@
 package dev.bluehouse.enablevolte.components
 
+import dev.bluehouse.enablevolte.ShizukuProblem
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.RepeatMode
@@ -150,6 +151,9 @@ data class AppActions(
     val onCycleAppearance: () -> Unit = {},
     val onAbout: () -> Unit = {},
     val onReload: () -> Unit = {},
+    /** Set in Shizuku mode while Shizuku cannot be used; the SIMs are unreadable until it is solved. */
+    val shizukuProblem: ShizukuProblem? = null,
+    val onSolveShizuku: () -> Unit = {},
 )
 
 val LocalAppActions = staticCompositionLocalOf { AppActions() }

@@ -13,8 +13,8 @@ android {
         // Every Tensor Pixel (Pixel 6 and newer) launched on Android 12 / API 31 or later.
         minSdk 31
         targetSdk 36
-        versionCode 45
-        versionName "2.3.2"
+        versionCode 46
+        versionName "2.4.0"
 
         vectorDrawables {
             useSupportLibrary true
@@ -26,6 +26,8 @@ android {
             minifyEnabled true
             shrinkResources true
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+            // Every Tensor Pixel is arm64; debug keeps x86_64 for the emulator.
+            ndk { abiFilters 'arm64-v8a' }
         }
         debug {
             applicationIdSuffix ".preview"
@@ -49,6 +51,8 @@ android {
     packagingOptions {
         resources {
             excludes += '/META-INF/{AL2.0,LGPL2.1}'
+            // Tables and texts for BouncyCastle features this app does not use (1.3 MB).
+            excludes += '/org/bouncycastle/**'
         }
     }
     lint {
@@ -86,6 +90,10 @@ dependencies {
     def shizuku_version = "13.1.5"
     implementation "dev.rikka.shizuku:api:$shizuku_version"
     implementation "dev.rikka.shizuku:provider:$shizuku_version"
+    // Built-in helper: pairs with and talks to this phone's own Wireless debugging (GPL-3.0 or Apache-2.0).
+    implementation 'com.github.MuntashirAkon:libadb-android:3.1.1'
+    // Already part of libadb-android; used directly to make the pairing certificate.
+    implementation 'org.bouncycastle:bcprov-jdk15to18:1.81'
     implementation "com.github.topjohnwu.libsu:core:6.0.0"
     implementation "com.github.topjohnwu.libsu:service:6.0.0"
     implementation 'org.lsposed.hiddenapibypass:hiddenapibypass:6.1'

@@ -66,9 +66,9 @@ internal fun FiveGFixContent(
     val shizukuNote = FiveGFixPlanner.shizukuNote(android.os.Build.DEVICE, ui.plmn)
     val title = when {
         ui.loading -> "Checking what this phone tells the tower…"
-        !ui.rootMode && shizukuNote == ShizukuFiveGNote.SETTINGS_ENOUGH -> "Shizuku is enough for 5G here"
+        !ui.rootMode && shizukuNote == ShizukuFiveGNote.SETTINGS_ENOUGH -> "No root needed for 5G here"
         !ui.rootMode && shizukuNote == ShizukuFiveGNote.NEEDS_ROOT_FOR_5G_BANDS -> "5G on this phone needs root"
-        !ui.rootMode -> "Fix 5G settings with Shizuku"
+        !ui.rootMode -> "Fix 5G settings without root"
         ui.rebootNeeded || report == BandReport.FIX_PENDING_REBOOT -> "Reboot to finish the fix"
         report == BandReport.HIDDEN -> "This phone hides its 5G bands"
         report == BandReport.FIXED_BY_PATCH -> "5G bands fixed"
@@ -122,7 +122,7 @@ internal fun FiveGFixContent(
     GroupCard {
         ListRow(
             "Carrier settings",
-            subtitle = "VoLTE, VoNR, LTE+ icon, LTE+ and 5G NSA + SA for this SIM. Works with root or Shizuku.",
+            subtitle = "VoLTE, VoNR, LTE+ icon, LTE+ and 5G NSA + SA for this SIM. Works with or without root.",
             leading = { IconTile(AppIcons.SettingsSuggest, IosColors.blue) },
         ) { StatusPill("Always", StatusTone.ACCENT) }
         IconRowDivider()

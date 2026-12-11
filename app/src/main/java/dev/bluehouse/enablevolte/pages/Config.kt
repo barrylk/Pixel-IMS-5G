@@ -272,6 +272,8 @@ fun Config(
             tone = StatusTone.WARNING,
         )
 
+        ui.problem?.let { NoteBox(it, StatusTone.DANGER) }
+
         if (PrivilegeManager.activeMode == PrivilegeMode.SHIZUKU) {
             var reapplyOnBoot by remember { mutableStateOf(ShizukuBootReapply.isEnabled(context)) }
             GroupCard(Modifier.padding(top = 6.dp)) {

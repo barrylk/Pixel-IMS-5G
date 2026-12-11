@@ -1,5 +1,6 @@
 package dev.bluehouse.enablevolte
 
+import dev.bluehouse.enablevolte.builtin.BuiltInAccess
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
@@ -46,6 +47,13 @@ object PrivilegeManager {
         activeMode = mode
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(MODE, mode.name).apply()
         InterfaceCache.cache.clear()
+    }
+
+    /** The access mode's name for the user. */
+    fun modeName(context: Context): String = when {
+        activeMode == PrivilegeMode.ROOT -> "Root"
+        BuiltInAccess.isSelected(context) -> "Built-in"
+        else -> "Shizuku"
     }
 
     fun clearMode(context: Context) {

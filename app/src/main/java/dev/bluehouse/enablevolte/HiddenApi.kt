@@ -67,6 +67,8 @@ object HiddenApi {
             try {
                 val (values, distance) = fill(m.parameterTypes, args)
                 if (distance > 0) Log.w(TAG, "$name: using the ${m.parameterTypes.size}-argument form (match distance $distance)")
+                // AIDL proxies are private classes, so even their public methods need this.
+                m.isAccessible = true
                 return m.invoke(target, *values)
             } catch (e: IllegalArgumentException) {
                 last = e

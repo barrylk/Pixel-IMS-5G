@@ -53,7 +53,7 @@ fun SetupPage(subscriptions: List<SubscriptionInfo>, navController: NavControlle
             ?: liveCarrierName(it.carrierName.toString(), "${it.mccString}${it.mncString}", "Mobile network"), it.simSlotIndex + 1) },
         selectedId = subscription?.subscriptionId,
         ui = ui,
-        accessMode = if (PrivilegeManager.activeMode == PrivilegeMode.ROOT) "Root" else "Shizuku",
+        accessMode = PrivilegeManager.modeName(context),
         onSelectSim = { selectedId = it },
         onRefresh = { setupVm?.refresh(); patchVm?.refresh(); fixVm?.refresh() },
         onNavigate = { navController.navigate(it) },

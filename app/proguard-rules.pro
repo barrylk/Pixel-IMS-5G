@@ -42,6 +42,16 @@
 -dontwarn android.**
 -keep class android.telephony.** { *; }
 
+# The built-in helper is started by name with app_process, outside the app.
+-keep class dev.bluehouse.enablevolte.builtin.BuiltInServer { *; }
+-keep class dev.bluehouse.enablevolte.builtin.BuiltInServer$Companion { *; }
+-keep class moe.shizuku.server.** { *; }
+
+# ADB pairing: native SPAKE2 looks its Java side up by name.
+-keep class io.github.muntashirakon.** { *; }
+-dontwarn org.conscrypt.**
+-dontwarn javax.naming.**
+
 # Shizuku's binder wrappers are instantiated reflectively by its provider.
 -keep class rikka.shizuku.** { *; }
 -keep class rikka.sui.** { *; }

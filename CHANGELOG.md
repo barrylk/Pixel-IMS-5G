@@ -1,5 +1,15 @@
 # Changelog
 
+### 2.4.0 - Built-in access, VoLTE that survives a restart, Android 18 Beta 1
+
+- **Built-in access:** the app pairs once with the phone's own Wireless debugging and starts its own helper with ADB shell rights, so unrooted users need no other app. The helper only forwards this app's binder calls and cannot run commands. Root and the Shizuku app remain available.
+- **VoLTE stays on after a restart without root.** Since the March 2026 Pixel firmware, carrier-config overrides are accepted only as temporary. The app now also sets the VoIMS opt-in and the 4G calling switch in the subscription database, which Android honours before the carrier config. Turning VoLTE off clears the opt-in.
+- "Reapply after reboot" is on by default and also runs when the app is opened.
+- The app requests Shizuku access whenever Shizuku connects, not only at launch, and shows the actual problem with a button that solves it. It explains that official Shizuku 13.6 lists no apps on Android 17 ([Shizuku issue 1988](https://github.com/RikkaApps/Shizuku/issues/1988)).
+- Android 18 Beta 1: switching Wireless debugging on is reserved for system apps (`MANAGE_DEBUGGING`), so the app asks the user and sends a reminder after a restart.
+- Fix 5G reports whether the network registered the SIM for calling. The VoLTE tile waits for its change before restarting IMS. SIM Config says why its controls are missing instead of hiding them.
+- See the [release notes](.github/release-notes/v2.4.0.md).
+
 ### 2.3.2 - Root & 5G guide, Built by Nadeeja Nirmala, new icons
 
 - The [Pixel IMS 5G guide](https://barrylk.github.io/pixel-ims-5g-guide/) (firmware finder, Magisk / KernelSU Next rooting, Play Integrity, 5G setup) opens from Home, About and the Fix 5G card when the phone needs root.

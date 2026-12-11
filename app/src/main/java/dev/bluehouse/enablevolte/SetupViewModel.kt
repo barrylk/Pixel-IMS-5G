@@ -105,7 +105,11 @@ class SetupViewModel(
                         FixAction.ENABLE_VOLTE -> {
                             moder.updateCarrierConfig(CarrierConfigManager.KEY_CARRIER_VOLTE_AVAILABLE_BOOL, true)
                             moder.restartIMSRegistration()
-                            "VoLTE switched on. IMS is re-registering."
+                            if (moder.isVoLteOptedIn) {
+                                "VoLTE switched on, and it stays on after a reboot. IMS is re-registering."
+                            } else {
+                                "VoLTE switched on. IMS is re-registering."
+                            }
                         }
                         FixAction.ENABLE_VONR -> {
                             moder.updateCarrierConfig(CarrierConfigManager.KEY_VONR_ENABLED_BOOL, true)
@@ -158,9 +162,9 @@ class SetupViewModel(
 
         out += ReadinessCheck(
             id = "privilege",
-            title = if (rootMode) "Root access" else "Shizuku access",
+            title = "${PrivilegeManager.modeName(getApplication())} access",
             detail = if (privileged) {
-                if (rootMode) "Root service connected" else "Shizuku permission granted"
+                if (rootMode) "Root service connected" else "Connected and allowed"
             } else {
                 "Not connected. Nothing below can be read or changed without it."
             },
@@ -258,7 +262,7 @@ class SetupViewModel(
             out += ReadinessCheck(
                 id = "patch",
                 title = "Modem region patch",
-                detail = "Installing this compatibility patch requires root. Shizuku can read and adjust supported Android settings.",
+                detail = "Installing this compatibility patch requires root. Without root the app can still read and adjust the Android settings.",
                 status = CheckStatus.WARN,
                 blocking = false,
             )

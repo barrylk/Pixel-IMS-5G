@@ -1,10 +1,14 @@
 package dev.bluehouse.enablevolte
 
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import android.service.quicksettings.Tile
 import android.service.quicksettings.TileService
 import android.telephony.CarrierConfigManager
+import android.util.Log
 import java.lang.IllegalStateException
+import kotlin.concurrent.thread
 
 class SIM1VoLTEConfigToggleQSTileService : VoLTEConfigToggleQSTileService(0)
 
@@ -81,13 +85,15 @@ open class VoLTEConfigToggleQSTileService(
     private fun toggleVoLTEStatus() {
         val moder = this.moder ?: return
         val volteEnabled = this.volteEnabled ?: return
-        moder.updateCarrierConfig(CarrierConfigManager.KEY_CARRIER_VOLTE_AVAILABLE_BOOL, !volteEnabled)
-        moder.restartIMSRegistration()
-        qsTile.state = if (volteEnabled) Tile.STATE_INACTIVE else Tile.STATE_ACTIVE
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            qsTile.subtitle = getString(if (volteEnabled) R.string.disabled else R.string.enabled)
+        // The Shizuku broker runs on the main thread, so a write made from here could not be waited
+        // for: IMS was restarted before VoLTE had changed, and the tile showed a state nobody checked.
+        thread(name = "volte-tile") {
+            runCatching {
+                moder.updateCarrierConfig(CarrierConfigManager.KEY_CARRIER_VOLTE_AVAILABLE_BOOL, !volteEnabled)
+                moder.restartIMSRegistration()
+            }.onFailure { Log.w(TAG, "Unable to switch VoLTE from the tile", it) }
+            Handler(Looper.getMainLooper()).post { if (qsTile != null) onStartListening() }
         }
-        qsTile.updateTile()
     }
 
     // Called when the user taps on your tile in an active or inactive state.

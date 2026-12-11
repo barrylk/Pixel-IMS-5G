@@ -6,17 +6,18 @@ import java.nio.charset.StandardCharsets
 import java.util.Base64
 
 /**
- * Stores the complete Root CarrierConfig profile per subscription. CarrierConfig overrideConfig
- * replaces the previous override bundle; retaining individual toggle calls would therefore make
- * the newest control silently discard every earlier one.
+ * Stores the complete CarrierConfig profile per subscription, so it can be applied again after a
+ * reboot. The platform merges overrides while the phone is on but drops all of them on reboot.
  *
- * Shizuku never writes this store. Its overrides intentionally remain session-only.
+ * Shizuku writes this store only while [ShizukuBootReapply] is on.
  */
 internal class RootCarrierConfigStore(context: Context) {
     private val preferences = context.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE)
 
     fun hasProfile(subscriptionId: Int): Boolean =
         preferences.all.keys.any { it.startsWith(prefix(subscriptionId)) }
+
+    fun hasAnyProfile(): Boolean = preferences.all.keys.any { it.startsWith("sub_") }
 
     fun load(subscriptionId: Int): Bundle {
         val result = Bundle()

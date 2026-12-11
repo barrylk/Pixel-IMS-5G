@@ -171,7 +171,7 @@ fun About() {
                 leading = { IconTile(AppIcons.AdminPanelSettings, IosColors.indigo) },
             ) {
                 RowValue(
-                    PrivilegeManager.selectedMode(context)?.name?.lowercase()?.replaceFirstChar { it.uppercase() }
+                    PrivilegeManager.selectedMode(context)?.let { PrivilegeManager.modeName(context) }
                         ?: stringResource(R.string.not_selected),
                 )
             }
