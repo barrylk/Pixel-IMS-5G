@@ -1,0 +1,28 @@
+name = "pixelims-vote"
+main = "src/index.js"
+compatibility_date = "2026-11-01"
+# Reached only through the Pages project in front/.
+workers_dev = false
+preview_urls = false
+# The stats page sends one function to the browser as text; name helpers would not exist there.
+keep_names = false
+
+# STATS_PASSWORD is a secret: npx wrangler secret put STATS_PASSWORD
+
+[triggers]
+crons = ["17 * * * *"]
+
+[[d1_databases]]
+binding = "DB"
+database_name = "pixelims-vote"
+database_id = "c99e3371-90a5-436e-acfe-a6cca9f0385d"
+
+[[ratelimits]]
+name = "VOTE_LIMIT"
+namespace_id = "5101"
+simple = { limit = 30, period = 60 }
+
+[[ratelimits]]
+name = "LOGIN_LIMIT"
+namespace_id = "5102"
+simple = { limit = 8, period = 60 }

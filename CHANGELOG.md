@@ -1,5 +1,10 @@
 # Changelog
 
+### 2.4.1 - Vote on the future of the app
+
+- Home and About ask whether the app should become paid (a one-time $2.99) from 2.5.0. Nothing is sent before the user taps an answer. A vote contains the answer, phone model, Android version, app version and a random number; the service is in [`server/vote`](server/vote).
+- See the [release notes](.github/release-notes/v2.4.1.md).
+
 ### 2.4.0 - Built-in access, VoLTE that survives a restart, Android 18 Beta 1
 
 - **Built-in access:** the app pairs once with the phone's own Wireless debugging and starts its own helper with ADB shell rights, so unrooted users need no other app. The helper only forwards this app's binder calls and cannot run commands. Root and the Shizuku app remain available.

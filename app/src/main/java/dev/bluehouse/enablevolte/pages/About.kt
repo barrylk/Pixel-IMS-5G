@@ -1,5 +1,6 @@
 package dev.bluehouse.enablevolte.pages
 
+import dev.bluehouse.enablevolte.components.VoteCard
 import android.app.Activity
 import android.app.DownloadManager
 import android.content.Intent
@@ -223,6 +224,9 @@ fun About() {
                 leading = { IconTile(AppIcons.Bug, IosColors.red) },
             ) { Chevron() }
         }
+
+        GroupLabel("Future of the app")
+        VoteCard()
 
         SupportSections()
 

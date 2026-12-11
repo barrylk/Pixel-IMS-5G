@@ -1,5 +1,11 @@
 package dev.bluehouse.enablevolte.pages
 
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.getValue
+import dev.bluehouse.enablevolte.components.VoteCard
+import dev.bluehouse.enablevolte.CommunityVote
 import androidx.compose.foundation.layout.fillMaxWidth
 import dev.bluehouse.enablevolte.components.PrimaryPillButton
 import dev.bluehouse.enablevolte.ShizukuIssue
@@ -74,6 +80,8 @@ internal fun HomeDashboard(
 ) {
     val actions = LocalAppActions.current
     val context = androidx.compose.ui.platform.LocalContext.current
+    // Read once, so the thank-you stays visible after voting until Home is opened again.
+    var showVote by remember { mutableStateOf(CommunityVote.showOnHome(context)) }
     val selected = sims.firstOrNull { it.id == selectedId }
     val setupChecks = ui.checks.filterNot { it.id == "endc" || it.id == "ims_reg" }
     val refreshing = ui.loading || ui.refreshing
@@ -229,6 +237,13 @@ internal fun HomeDashboard(
                     )
                 }
             }
+        }
+
+        if (showVote) {
+            VoteCard(onNotNow = {
+                CommunityVote.hideOnHome(context)
+                showVote = false
+            })
         }
 
         GroupCard(Modifier.padding(top = 2.dp)) {
