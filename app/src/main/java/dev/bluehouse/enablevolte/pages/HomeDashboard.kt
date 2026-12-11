@@ -191,7 +191,7 @@ internal fun HomeDashboard(
                     ui.loading -> "Checking"
                     patch?.status == CheckStatus.PASS -> "Patch mounted"
                     patch == null -> "Not reported"
-                    accessMode == "Shizuku" -> "Root required"
+                    accessMode != "Root" -> "Root required"
                     patch.status == CheckStatus.UNKNOWN -> "Not reported"
                     else -> "Check below"
                 },

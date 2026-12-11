@@ -162,9 +162,9 @@ class SetupViewModel(
 
         out += ReadinessCheck(
             id = "privilege",
-            title = if (rootMode) "Root access" else "Shizuku access",
+            title = "${PrivilegeManager.modeName(getApplication())} access",
             detail = if (privileged) {
-                if (rootMode) "Root service connected" else "Shizuku permission granted"
+                if (rootMode) "Root service connected" else "Connected and allowed"
             } else {
                 "Not connected. Nothing below can be read or changed without it."
             },
@@ -262,7 +262,7 @@ class SetupViewModel(
             out += ReadinessCheck(
                 id = "patch",
                 title = "Modem region patch",
-                detail = "Installing this compatibility patch requires root. Shizuku can read and adjust supported Android settings.",
+                detail = "Installing this compatibility patch requires root. Without root the app can still read and adjust the Android settings.",
                 status = CheckStatus.WARN,
                 blocking = false,
             )

@@ -1,5 +1,6 @@
 package dev.bluehouse.enablevolte
 
+import dev.bluehouse.enablevolte.builtin.BuiltInAccess
 import android.app.Application
 import android.os.Build.VERSION
 import android.telephony.CarrierConfigManager
@@ -69,6 +70,7 @@ class ConfigViewModel(
                     problem = when {
                         subId < 0 -> "No active SIM."
                         PrivilegeManager.activeMode == PrivilegeMode.ROOT -> "Root access is not connected, so these settings cannot be read or changed."
+                        BuiltInAccess.isSelected(getApplication()) -> "Built-in access is off, so these settings cannot be read or changed. Start it on Home."
                         else -> "Shizuku is not running or has not allowed this app, so these settings cannot be read or changed. Start Shizuku, allow Pixel IMS 5G, then refresh."
                     },
                 )

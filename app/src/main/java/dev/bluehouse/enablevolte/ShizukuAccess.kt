@@ -5,7 +5,7 @@ import android.content.pm.PackageManager
 import android.os.Build
 import rikka.shizuku.Shizuku
 
-/** What stands between this app and Shizuku. */
+/** What stands between this app and Shizuku, or the built-in helper that takes its place. */
 enum class ShizukuIssue {
     NOT_INSTALLED,
 
@@ -17,6 +17,15 @@ enum class ShizukuIssue {
 
     /** Denied for good: Shizuku will not show the prompt again, only its own app can undo it. */
     DENIED,
+
+    /** The built-in helper is chosen but has never been paired. */
+    BUILT_IN_NOT_SET_UP,
+
+    /** The built-in helper is paired but not running, usually after a reboot without Wi-Fi. */
+    BUILT_IN_STOPPED,
+
+    /** Paired, but only the user can switch Wireless debugging on (Android 18 and newer). */
+    BUILT_IN_NEEDS_DEBUGGING,
 }
 
 /** One state of the Shizuku connection, with the words and the button the user needs for it. */
@@ -29,6 +38,9 @@ data class ShizukuProblem(
         ShizukuIssue.NOT_INSTALLED -> "Install Shizuku"
         ShizukuIssue.NOT_CONNECTED -> "Waiting for Shizuku"
         ShizukuIssue.NOT_ALLOWED, ShizukuIssue.DENIED -> "Allow access in Shizuku"
+        ShizukuIssue.BUILT_IN_NOT_SET_UP -> "Set up built-in access"
+        ShizukuIssue.BUILT_IN_STOPPED -> "Built-in access is off"
+        ShizukuIssue.BUILT_IN_NEEDS_DEBUGGING -> "Turn on Wireless debugging"
     }
 
     val detail: String get() {
@@ -42,6 +54,13 @@ data class ShizukuProblem(
                 "Shizuku is running. Tap Allow access, then choose Allow all the time."
             ShizukuIssue.DENIED ->
                 "Access was denied before, so Shizuku no longer asks. Open Shizuku, go to Authorized applications and turn on Pixel IMS 5G."
+            ShizukuIssue.BUILT_IN_NOT_SET_UP ->
+                "Pair the app once with your phone's Wireless debugging. No root and no other app needed; it takes about a minute."
+            ShizukuIssue.BUILT_IN_STOPPED ->
+                "It starts by itself when Wi-Fi is connected. If it does not, tap Start."
+            ShizukuIssue.BUILT_IN_NEEDS_DEBUGGING ->
+                "The app needs it to read and change settings, and Android 18 lets only you turn it on. " +
+                    "Come back afterwards and the app connects by itself. VoLTE stays on without it."
         }
         return if (outdatedForAndroid17) "$main $ANDROID_17_NOTE" else main
     }
@@ -49,6 +68,9 @@ data class ShizukuProblem(
     val action: String get() = when {
         issue == ShizukuIssue.NOT_INSTALLED -> "Get Shizuku"
         issue == ShizukuIssue.NOT_ALLOWED -> "Allow access"
+        issue == ShizukuIssue.BUILT_IN_NOT_SET_UP -> "Set up"
+        issue == ShizukuIssue.BUILT_IN_STOPPED -> "Start"
+        issue == ShizukuIssue.BUILT_IN_NEEDS_DEBUGGING -> "Open Wireless debugging"
         // Its list is empty, so opening this Shizuku leads nowhere.
         issue == ShizukuIssue.DENIED && outdatedForAndroid17 -> "Get updated Shizuku"
         else -> "Open Shizuku"

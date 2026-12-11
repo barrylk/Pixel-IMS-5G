@@ -1,5 +1,8 @@
 package dev.bluehouse.enablevolte
 
+import dev.bluehouse.enablevolte.pages.openDebuggingSettings
+import dev.bluehouse.enablevolte.pages.BuiltInSetupPage
+import dev.bluehouse.enablevolte.builtin.BuiltInAccess
 import dev.bluehouse.enablevolte.ui.icons.AppIcons
 import android.Manifest
 import android.content.Context
@@ -328,8 +331,11 @@ fun PixelIMSApp(
             return
         }
         rootGranted = false
-        val problem = ShizukuAccess.check(context)
+        val builtIn = BuiltInAccess.isSelected(context)
+        val problem = if (builtIn) BuiltInAccess.problem(context) else ShizukuAccess.check(context)
         shizukuProblem = problem
+        // Its binder arrives through the listener below.
+        if (builtIn && problem != null) scope.launch(Dispatchers.IO) { BuiltInAccess.ensureRunning(context.applicationContext) }
         when (problem?.issue) {
             null -> runCatching { subscriptions = carrierModer.subscriptions }
                 .onFailure { Log.w("HomeActivity", "Shizuku is allowed but the SIMs could not be read", it) }
@@ -346,6 +352,8 @@ fun PixelIMSApp(
         when (shizukuProblem?.issue) {
             null, ShizukuIssue.NOT_ALLOWED -> loadApplication()
             ShizukuIssue.NOT_INSTALLED -> UpdateManager.open(context, ShizukuAccess.downloadUrl())
+            ShizukuIssue.BUILT_IN_NEEDS_DEBUGGING -> openDebuggingSettings(context, developer = true)
+            ShizukuIssue.BUILT_IN_NOT_SET_UP, ShizukuIssue.BUILT_IN_STOPPED -> navController.navigate("home/built-in") { launchSingleTop = true }
             else -> {
                 val launch = context.packageManager.getLaunchIntentForPackage(ShizukuAccess.PACKAGE)
                 val useless = shizukuProblem?.issue == ShizukuIssue.DENIED && shizukuProblem?.outdatedForAndroid17 == true
@@ -372,7 +380,9 @@ fun PixelIMSApp(
         }
         val dead = Shizuku.OnBinderDeadListener {
             context.mainExecutor.execute {
-                if (PrivilegeManager.selectedMode(context) == PrivilegeMode.SHIZUKU) shizukuProblem = ShizukuAccess.check(context)
+                if (PrivilegeManager.selectedMode(context) == PrivilegeMode.SHIZUKU) {
+                    shizukuProblem = if (BuiltInAccess.isSelected(context)) BuiltInAccess.problem(context) else ShizukuAccess.check(context)
+                }
             }
         }
         Shizuku.addRequestPermissionResultListener(listener)
@@ -430,29 +440,37 @@ fun PixelIMSApp(
                     )
                 }
             },
+            // Three choices do not fit a dialog's button row, so they are stacked, easiest first.
             confirmButton = {
-                Button(
-                    enabled = !privilegeConnecting,
-                    onClick = {
+                Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    fun choose(mode: PrivilegeMode, builtIn: Boolean) {
                         privilegeError = null
-                        selectedPrivilegeMode = PrivilegeMode.ROOT.name
-                        PrivilegeManager.activate(context, PrivilegeMode.ROOT)
+                        BuiltInAccess.select(context, builtIn)
+                        selectedPrivilegeMode = mode.name
+                        PrivilegeManager.activate(context, mode)
                         loadApplication()
-                    },
-                ) {
-                    Text(if (privilegeConnecting) stringResource(R.string.connecting) else stringResource(R.string.use_root))
+                    }
+                    Button(
+                        enabled = !privilegeConnecting,
+                        modifier = Modifier.fillMaxWidth(),
+                        onClick = {
+                            choose(PrivilegeMode.SHIZUKU, builtIn = true)
+                            if (!BuiltInAccess.isPaired(context)) navController.navigate("home/built-in") { launchSingleTop = true }
+                        },
+                    ) { Text(stringResource(R.string.use_built_in)) }
+                    OutlinedButton(
+                        enabled = !privilegeConnecting,
+                        modifier = Modifier.fillMaxWidth(),
+                        onClick = { choose(PrivilegeMode.ROOT, builtIn = false) },
+                    ) {
+                        Text(if (privilegeConnecting) stringResource(R.string.connecting) else stringResource(R.string.use_root))
+                    }
+                    OutlinedButton(
+                        enabled = !privilegeConnecting,
+                        modifier = Modifier.fillMaxWidth(),
+                        onClick = { choose(PrivilegeMode.SHIZUKU, builtIn = false) },
+                    ) { Text(stringResource(R.string.use_shizuku)) }
                 }
-            },
-            dismissButton = {
-                OutlinedButton(
-                    enabled = !privilegeConnecting,
-                    onClick = {
-                        privilegeError = null
-                        selectedPrivilegeMode = PrivilegeMode.SHIZUKU.name
-                        PrivilegeManager.activate(context, PrivilegeMode.SHIZUKU)
-                        loadApplication()
-                    },
-                ) { Text(stringResource(R.string.use_shizuku)) }
             },
         )
     }
@@ -688,6 +706,9 @@ fun PixelIMSApp(
                         }
                         composable("home/about", context.resources.getString(R.string.about)) {
                             About()
+                        }
+                        composable("home/built-in", context.resources.getString(R.string.built_in_access)) {
+                            BuiltInSetupPage()
                         }
                         composable("home/how-to", context.resources.getString(R.string.how_to_use)) {
                             HowToUse()

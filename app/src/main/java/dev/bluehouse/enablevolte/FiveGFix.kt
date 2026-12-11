@@ -135,16 +135,16 @@ object FiveGFixPlanner {
 
     fun shizukuMessage(note: ShizukuFiveGNote): String = when (note) {
         ShizukuFiveGNote.SETTINGS_ENOUGH ->
-            "Shizuku is enough for 5G on this phone: its modem reports its own 5G bands, so Fix 5G's carrier settings do the work. " +
+            "Root is not needed for 5G on this phone: its modem reports its own 5G bands, so Fix 5G's carrier settings do the work. " +
                 "The original carrier database fix needs root and helps only on some networks."
         ShizukuFiveGNote.NEEDS_ROOT_FOR_5G_BANDS ->
             "On a Pixel 10 in Sri Lanka, Fix 5G's settings are not enough on their own: the modem hides its 5G bands from the tower. " +
-                "The 5G band patch fixes that, and it needs root (KernelSU, Magisk or APatch). Shizuku cannot mount modem files."
+                "The 5G band patch fixes that, and it needs root (KernelSU, Magisk or APatch)."
         ShizukuFiveGNote.ROOT_TO_CHECK ->
-            "Fix 5G applies the carrier settings with Shizuku. If 5G still does not appear, this phone may be hiding its 5G bands " +
+            "Fix 5G applies the carrier settings without root. If 5G still does not appear, this phone may be hiding its 5G bands " +
                 "on your network; only root can check the modem's table and install the 5G band patch."
         ShizukuFiveGNote.UNKNOWN_DEVICE ->
-            "Fix 5G applies the carrier settings with Shizuku. Checking the modem and installing its patches needs root."
+            "Fix 5G applies the carrier settings without root. Checking the modem and installing its patches needs root."
     }
 
     fun reportFor(status: CapabilityPatchStatus?, plmn: String?): BandReport {

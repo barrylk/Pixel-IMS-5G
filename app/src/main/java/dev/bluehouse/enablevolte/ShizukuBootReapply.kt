@@ -1,5 +1,6 @@
 package dev.bluehouse.enablevolte
 
+import dev.bluehouse.enablevolte.builtin.BuiltInAccess
 import android.content.Context
 import android.content.pm.PackageManager
 import android.provider.Settings
@@ -44,16 +45,27 @@ object ShizukuBootReapply {
      */
     @Synchronized
     fun reapplyOncePerBoot(context: Context): Boolean {
-        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-        val boot = Settings.Global.getInt(context.contentResolver, Settings.Global.BOOT_COUNT, -1)
-        if (boot >= 0 && prefs.getInt(KEY_LAST_BOOT, -1) == boot) return true
+        if (appliedThisBoot(context)) return true
         val applied = CarrierConfigPersistence.reapplyAll(context)
-        if (applied) prefs.edit().putInt(KEY_LAST_BOOT, boot).apply()
+        if (applied) context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putInt(KEY_LAST_BOOT, bootCount(context)).apply()
         return applied
     }
 
+    private fun bootCount(context: Context) = Settings.Global.getInt(context.contentResolver, Settings.Global.BOOT_COUNT, -1)
+
+    private fun appliedThisBoot(context: Context): Boolean {
+        val boot = bootCount(context)
+        return boot >= 0 && context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getInt(KEY_LAST_BOOT, -1) == boot
+    }
+
+    /** Whether saved settings are waiting to be applied after the last restart. */
+    fun isPending(context: Context): Boolean =
+        isEnabled(context) && !appliedThisBoot(context) && RootCarrierConfigStore(context).hasAnyProfile()
+
     fun schedule(context: Context, delaySeconds: Long) {
         if (PrivilegeManager.selectedMode(context) != PrivilegeMode.SHIZUKU || !isEnabled(context)) return
+        // The built-in helper's own worker reapplies once it has started the helper.
+        if (BuiltInAccess.isSelected(context)) return
         val request = OneTimeWorkRequestBuilder<ShizukuReapplyWorker>()
             .setInitialDelay(delaySeconds, TimeUnit.SECONDS)
             .setBackoffCriteria(BackoffPolicy.LINEAR, 30, TimeUnit.SECONDS)

@@ -17,6 +17,8 @@ internal class RootCarrierConfigStore(context: Context) {
     fun hasProfile(subscriptionId: Int): Boolean =
         preferences.all.keys.any { it.startsWith(prefix(subscriptionId)) }
 
+    fun hasAnyProfile(): Boolean = preferences.all.keys.any { it.startsWith("sub_") }
+
     fun load(subscriptionId: Int): Bundle {
         val result = Bundle()
         val keyPrefix = prefix(subscriptionId)

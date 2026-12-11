@@ -1,5 +1,6 @@
 package dev.bluehouse.enablevolte
 
+import dev.bluehouse.enablevolte.builtin.BuiltInStartWorker
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
@@ -80,5 +81,6 @@ class RootCarrierConfigBootReceiver : BroadcastReceiver() {
         val delay = if (intent.action == Intent.ACTION_MY_PACKAGE_REPLACED) 3L else 20L
         RootCarrierConfigPersistence.schedule(context.applicationContext, delay)
         ShizukuBootReapply.schedule(context.applicationContext, delay)
+        BuiltInStartWorker.schedule(context.applicationContext, delay)
     }
 }
