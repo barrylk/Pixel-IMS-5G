@@ -2,7 +2,7 @@
 
 IMS controls, radio configuration and live network diagnostics for Google Tensor Pixel phones, with **built-in access** (no root, no other app), **Root** and **Shizuku** backends.
 
-[**Download 2.4.0**](https://github.com/barrylk/Pixel-IMS-5G/releases/download/v2.4.0/Pixel-IMS-5G-v2.4.0.apk) · [Release notes](https://github.com/barrylk/Pixel-IMS-5G/releases/tag/v2.4.0) · [**Root & 5G guide**](https://barrylk.github.io/pixel-ims-5g-guide/) · [Install and update guide](docs/release-guide.md) · [Changelog](CHANGELOG.md) · [Report an issue](https://github.com/barrylk/Pixel-IMS-5G/issues)
+[**Download 2.4.1**](https://github.com/barrylk/Pixel-IMS-5G/releases/download/v2.4.1/Pixel-IMS-5G-v2.4.1.apk) · [Release notes](https://github.com/barrylk/Pixel-IMS-5G/releases/tag/v2.4.1) · [**Root & 5G guide**](https://barrylk.github.io/pixel-ims-5g-guide/) · [Install and update guide](docs/release-guide.md) · [Changelog](CHANGELOG.md) · [Report an issue](https://github.com/barrylk/Pixel-IMS-5G/issues)
 
 <p align="center">
   <a href="https://github.com/barrylk/Pixel-IMS-5G/blob/main/assets/promo/pixel-ims-5g-v2.3.2-promo-vertical.mp4">
@@ -12,9 +12,11 @@ IMS controls, radio configuration and live network diagnostics for Google Tensor
   <sub><b>2.3.2 video:</b> <a href="https://github.com/barrylk/Pixel-IMS-5G/blob/main/assets/promo/pixel-ims-5g-v2.3.2-promo-vertical.mp4">watch the 2.3.2 video with sound</a> · Earlier: <a href="https://github.com/barrylk/Pixel-IMS-5G/blob/main/assets/promo/pixel-ims-5g-v2.3-promo-vertical.mp4">2.3 promo</a> · <a href="https://github.com/barrylk/Pixel-IMS-5G/blob/main/assets/promo/pixel-ims-5g-promo.mp4">16:9</a> · <a href="https://github.com/barrylk/Pixel-IMS-5G/blob/main/assets/promo/pixel-ims-5g-promo-vertical.mp4">9:16</a></sub>
 </p>
 
-## Current release: 2.4.0
+## Current release: 2.4.1
 
-**2.4.0** gives the app its own access, so unrooted phones no longer need the Shizuku app: pair once with Wireless debugging and you are done. Without root, **VoLTE now stays on after a restart**. Works on Android 18 Beta 1. Version code **46**.
+**2.4.1** asks for your vote on the future of the app, on Home and in About. Version code **47**.
+
+**2.4.0** gives the app its own access, so unrooted phones no longer need the Shizuku app: pair once with Wireless debugging and you are done. Without root, **VoLTE now stays on after a restart**. Works on Android 18 Beta 1.
 
 **2.3.2** brought the [Root & 5G guide](https://barrylk.github.io/pixel-ims-5g-guide/) into the app, restored the *Built by Nadeeja Nirmala* signature and NN logo, and moved the app to line icons that match the guide.
 
@@ -57,7 +59,7 @@ KernelSU users must grant Superuser access to Pixel IMS 5G. This app's single-fi
 
 ## Install or update
 
-1. Download [Pixel-IMS-5G-v2.4.0.apk](https://github.com/barrylk/Pixel-IMS-5G/releases/download/v2.4.0/Pixel-IMS-5G-v2.4.0.apk).
+1. Download [Pixel-IMS-5G-v2.4.1.apk](https://github.com/barrylk/Pixel-IMS-5G/releases/download/v2.4.1/Pixel-IMS-5G-v2.4.1.apk).
 2. Install it over an existing public GitHub release, or install it as a new app.
 3. Open Pixel IMS 5G and choose **built-in access**, Root or the Shizuku app. For built-in access tap **Start pairing**, turn on Wireless debugging, open **Pair device with pairing code** and type the code into the app's notification.
 4. Select the intended SIM and review Setup. Start with **Automatic** bands and a normal LTE + NR preference.

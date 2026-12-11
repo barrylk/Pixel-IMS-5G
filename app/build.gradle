@@ -13,8 +13,8 @@ android {
         // Every Tensor Pixel (Pixel 6 and newer) launched on Android 12 / API 31 or later.
         minSdk 31
         targetSdk 36
-        versionCode 46
-        versionName "2.4.0"
+        versionCode 47
+        versionName "2.4.1"
 
         vectorDrawables {
             useSupportLibrary true

@@ -21,6 +21,17 @@ data class InstalledChangelog(
 object ReleaseChangelogCatalog {
     fun forVersion(version: String): InstalledChangelog? =
         when (version.removePrefix("v")) {
+            "2.4.1" ->
+                InstalledChangelog(
+                    version = "2.4.1",
+                    items = listOf(
+                        ChangelogItem(
+                            title = "Your vote on the future of the app",
+                            detail = "Should Pixel IMS 5G become a paid app from 2.5.0, to keep it working on new Android versions and bring it to Google Play? Vote on Home or in About. Nothing is sent unless you vote.",
+                            tone = ChangelogTone.IMPORTANT,
+                        ),
+                    ),
+                )
             "2.4.0" ->
                 InstalledChangelog(
                     version = "2.4.0",
