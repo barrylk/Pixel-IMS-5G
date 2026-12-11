@@ -1,5 +1,9 @@
 package dev.bluehouse.enablevolte.pages
 
+import androidx.compose.foundation.layout.fillMaxWidth
+import dev.bluehouse.enablevolte.components.PrimaryPillButton
+import dev.bluehouse.enablevolte.ShizukuIssue
+import dev.bluehouse.enablevolte.ShizukuAccess
 import dev.bluehouse.enablevolte.ui.icons.AppIcons
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -76,7 +80,10 @@ internal fun HomeDashboard(
     val access = ui.checks.firstOrNull { it.id == "privilege" }
     val patch = ui.checks.firstOrNull { it.id == "patch" }
     val ims = ui.checks.firstOrNull { it.id == "ims" }
+    // Without Shizuku no SIM can be read, so "insert a SIM" would be the wrong advice.
+    val shizukuProblem = actions.shizukuProblem
     val headline = when {
+        shizukuProblem != null -> shizukuProblem.title
         selected == null -> "No active SIM"
         ui.loading -> "Checking setup…"
         access?.status == CheckStatus.FAIL -> "Connect $accessMode"
@@ -110,6 +117,7 @@ internal fun HomeDashboard(
             title = headline,
             eyebrow = listOfNotNull(selected?.name, "$accessMode access").joinToString(" · "),
             body = when {
+                shizukuProblem != null -> shizukuProblem.detail
                 selected == null -> "Insert or enable a SIM. Setup options appear when access is connected and Android reports a subscription."
                 ui.loading -> "Reading access, calling settings and modem compatibility for this SIM."
                 access?.status == CheckStatus.FAIL -> access.detail
@@ -123,6 +131,16 @@ internal fun HomeDashboard(
                 "Setup checks do not confirm a live 5G connection"
             },
         )
+        if (shizukuProblem != null) {
+            PrimaryPillButton(shizukuProblem.action, actions.onSolveShizuku, Modifier.fillMaxWidth())
+            if (shizukuProblem.outdatedForAndroid17 && shizukuProblem.issue != ShizukuIssue.DENIED) {
+                TonalPillButton(
+                    "Get updated Shizuku",
+                    { dev.bluehouse.enablevolte.UpdateManager.open(context, ShizukuAccess.ANDROID_17_URL) },
+                    Modifier.fillMaxWidth(),
+                )
+            }
+        }
         if (fixContent != null && selected != null) {
             GroupLabel("Fix 5G")
             fixContent()

@@ -1,5 +1,6 @@
 package dev.bluehouse.enablevolte.pages
 
+import dev.bluehouse.enablevolte.components.LocalAppActions
 import dev.bluehouse.enablevolte.ui.icons.AppIcons
 import android.telephony.SubscriptionInfo
 import androidx.compose.foundation.layout.Arrangement
@@ -46,7 +47,7 @@ fun ControlsHub(
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             PageTitle(title, brand = true)
-            NoteBox(stringResource(R.string.controls_no_sim), StatusTone.DANGER)
+            NoteBox(LocalAppActions.current.shizukuProblem?.detail ?: stringResource(R.string.controls_no_sim), StatusTone.DANGER)
             NoteBox(stringResource(R.string.controls_safety_note), StatusTone.WARNING)
             BottomBarSpacer()
         }

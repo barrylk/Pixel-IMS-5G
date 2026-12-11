@@ -1,5 +1,6 @@
 package dev.bluehouse.enablevolte.pages
 
+import dev.bluehouse.enablevolte.components.LocalAppActions
 import dev.bluehouse.enablevolte.ui.icons.AppIcons
 import android.app.Application
 import android.telephony.SubscriptionInfo
@@ -82,7 +83,10 @@ fun NetworkPage(subscriptions: List<SubscriptionInfo>, navController: NavControl
     if (sub == null) {
         Column(Modifier.padding(horizontal = 14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             PageTitle("Network", brand = true)
-            NoteBox("No active SIM. Insert or enable a SIM to monitor its network.", StatusTone.NEUTRAL)
+            NoteBox(
+                LocalAppActions.current.shizukuProblem?.detail ?: "No active SIM. Insert or enable a SIM to monitor its network.",
+                StatusTone.NEUTRAL,
+            )
         }
         return
     }
