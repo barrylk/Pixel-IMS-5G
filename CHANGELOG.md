@@ -1,5 +1,13 @@
 # Changelog
 
+### 2.4.2 - Built-in access connects reliably
+
+- Setup could stay on "Connecting…" forever: the ADB library sometimes misses the end of a command's output. The app now waits for its helper instead, with a time limit.
+- Wireless debugging gets a new port each time it is switched on, and the local network can still announce the old one. The app now keeps looking until a port answers.
+- Up to Android 17 the app switches Wireless debugging on by itself again. It took the mere existence of `MANAGE_DEBUGGING` for Android 18's restriction; now it goes by whether the system refuses.
+- After restoring settings in the background, the app switches Wireless debugging off again if it had switched it on.
+- See the [release notes](.github/release-notes/v2.4.2.md).
+
 ### 2.4.1 - Vote on the future of the app
 
 - Home and About ask whether the app should become paid (a one-time $2.99) from 2.5.0. Nothing is sent before the user taps an answer. A vote contains the answer, phone model, Android version, app version and a random number; the service is in [`server/vote`](server/vote).

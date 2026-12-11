@@ -26,6 +26,7 @@ import java.security.cert.CertificateFactory
 import java.security.spec.PKCS8EncodedKeySpec
 import java.util.Date
 import java.util.concurrent.TimeUnit
+import kotlin.concurrent.thread
 
 /** The identity this phone's Wireless debugging list shows as "Pixel IMS 5G". */
 internal class AdbIdentity(val privateKey: PrivateKey, val certificate: Certificate) {
@@ -99,9 +100,32 @@ internal class LocalAdb(context: Context) : AbsAdbConnectionManager() {
 
     override fun getDeviceName(): String = "Pixel IMS 5G"
 
-    /** Runs one shell command and returns what it printed. */
-    fun shell(command: String): String =
-        openStream("shell:$command").use { stream -> stream.openInputStream().bufferedReader().readText() }
+    /**
+     * Runs one shell command and returns what it had printed by the time [done] was true, or null if
+     * that took longer than [timeoutMs]. The end of the output is not waited for: when it arrives
+     * together with the last bytes, libadb can miss it and then reads forever. Whatever is still
+     * running here ends when this connection is closed.
+     */
+    fun shell(command: String, timeoutMs: Long, done: () -> Boolean): String? {
+        val output = StringBuffer()
+        thread(name = "builtin-shell", isDaemon = true) {
+            runCatching {
+                val reader = openStream("shell:$command").openInputStream().bufferedReader()
+                val buffer = CharArray(256)
+                while (true) {
+                    val count = reader.read(buffer)
+                    if (count < 0) break
+                    output.append(buffer, 0, count)
+                }
+            }
+        }
+        val end = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(timeoutMs)
+        while (!done()) {
+            if (System.nanoTime() > end) return null
+            Thread.sleep(100)
+        }
+        return output.toString()
+    }
 
     companion object {
         const val HOST = "127.0.0.1"

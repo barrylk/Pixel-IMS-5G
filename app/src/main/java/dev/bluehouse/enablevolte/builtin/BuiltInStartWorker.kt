@@ -1,6 +1,5 @@
 package dev.bluehouse.enablevolte.builtin
 
-import android.app.ActivityManager
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
@@ -45,8 +44,7 @@ class BuiltInStartWorker(
         runCatching { ShizukuBootReapply.reapplyOncePerBoot(context) }
             .onFailure { Log.w("BuiltInStartWorker", "Unable to reapply the saved settings", it) }
         // Nothing needs the helper now unless the user has the app open.
-        val process = ActivityManager.RunningAppProcessInfo().also(ActivityManager::getMyMemoryState)
-        if (process.importance > ActivityManager.RunningAppProcessInfo.IMPORTANCE_VISIBLE) BuiltInAccess.restoreDebugging(context)
+        if (!BuiltInAccess.appOnScreen) BuiltInAccess.restoreDebugging(context)
         return Result.success()
     }
 

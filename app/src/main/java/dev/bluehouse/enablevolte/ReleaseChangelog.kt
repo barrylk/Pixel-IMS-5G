@@ -21,6 +21,27 @@ data class InstalledChangelog(
 object ReleaseChangelogCatalog {
     fun forVersion(version: String): InstalledChangelog? =
         when (version.removePrefix("v")) {
+            "2.4.2" ->
+                InstalledChangelog(
+                    version = "2.4.2",
+                    items = listOf(
+                        ChangelogItem(
+                            title = "Built-in access connects reliably",
+                            detail = "Setup could stay on Connecting forever, and the app could miss Wireless debugging after it was switched off and on. Both are fixed.",
+                            tone = ChangelogTone.FIX,
+                        ),
+                        ChangelogItem(
+                            title = "Connects by itself up to Android 17",
+                            detail = "The app now really switches Wireless debugging on when it needs it, for example after a restart, and off again when it is done in the background. On Android 18 only you can do that.",
+                            tone = ChangelogTone.FIX,
+                        ),
+                        ChangelogItem(
+                            title = "Your vote on the future of the app",
+                            detail = "Should Pixel IMS 5G become a paid app from 2.5.0? Vote on Home or in About. Nothing is sent unless you vote.",
+                            tone = ChangelogTone.IMPORTANT,
+                        ),
+                    ),
+                )
             "2.4.1" ->
                 InstalledChangelog(
                     version = "2.4.1",
