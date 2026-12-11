@@ -105,7 +105,11 @@ class SetupViewModel(
                         FixAction.ENABLE_VOLTE -> {
                             moder.updateCarrierConfig(CarrierConfigManager.KEY_CARRIER_VOLTE_AVAILABLE_BOOL, true)
                             moder.restartIMSRegistration()
-                            "VoLTE switched on. IMS is re-registering."
+                            if (moder.isVoLteOptedIn) {
+                                "VoLTE switched on, and it stays on after a reboot. IMS is re-registering."
+                            } else {
+                                "VoLTE switched on. IMS is re-registering."
+                            }
                         }
                         FixAction.ENABLE_VONR -> {
                             moder.updateCarrierConfig(CarrierConfigManager.KEY_VONR_ENABLED_BOOL, true)

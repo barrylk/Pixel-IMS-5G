@@ -141,7 +141,13 @@ class FiveGFixViewModel(
         when (action) {
             FiveGFixAction.AUTO -> {
                 val result = moder.applyFiveGSettings()
-                lines += "VoLTE: ${onOff(result.volte)}"
+                lines += "VoLTE: ${onOff(result.volte)}" + if (result.volteKept) ", and it stays on after a reboot" else ""
+                lines += if (result.imsRegistered) {
+                    "Calling: registered with your network"
+                } else {
+                    "Calling: your network has not registered this SIM yet. Restart the phone once. If it still does not register, " +
+                        "ask your carrier whether VoLTE is active on your SIM and plan."
+                }
                 result.vonr?.let { lines += "VoNR: ${onOff(it)}" }
                 lines += "5G (NSA + SA): ${onOff(result.nrModes)}"
                 lines += "LTE+ icon: ${onOff(result.ltePlusIcon)}"

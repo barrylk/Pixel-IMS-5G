@@ -18,6 +18,8 @@ import kotlinx.coroutines.withContext
 data class ConfigUiState(
     val loading: Boolean = true,
     val configurable: Boolean = false,
+    /** Why the controls are missing, when they are; the page must never just leave them out. */
+    val problem: String? = null,
     val booleans: Map<String, ControlState<Boolean>> = emptyMap(),
     val nrAvailability: ControlState<Int> = ControlState(),
     val radioMode: ControlState<Int> = ControlState(),
@@ -43,7 +45,6 @@ class ConfigViewModel(
     private val subId: Int,
 ) : AndroidViewModel(application) {
     private val moder = SubscriptionModer(application, subId)
-    private val carrierModer = CarrierModer(application)
 
     private val _state = MutableStateFlow(ConfigUiState())
     val state: StateFlow<ConfigUiState> = _state.asStateFlow()
@@ -61,8 +62,16 @@ class ConfigViewModel(
                     checkShizukuPermission(0) == ShizukuStatus.GRANTED
             } ?: false
 
-            if (!privileged || subId < 0 || readQuietly { carrierModer.deviceSupportsIMS } != true) {
-                _state.value = _state.value.copy(loading = false, configurable = false)
+            if (!privileged || subId < 0) {
+                _state.value = _state.value.copy(
+                    loading = false,
+                    configurable = false,
+                    problem = when {
+                        subId < 0 -> "No active SIM."
+                        PrivilegeManager.activeMode == PrivilegeMode.ROOT -> "Root access is not connected, so these settings cannot be read or changed."
+                        else -> "Shizuku is not running or has not allowed this app, so these settings cannot be read or changed. Start Shizuku, allow Pixel IMS 5G, then refresh."
+                    },
+                )
                 return@launch
             }
 
@@ -74,7 +83,8 @@ class ConfigViewModel(
                         .filter { VERSION.SDK_INT >= it.minSdk }
                         .associate { control ->
                             val raw = snapshot?.getBoolean(control.readKey) ?: false
-                            control.id to ControlState(control.isOn(raw), ControlPhase.IDLE)
+                            val on = control.isOn(raw) || (control == ConfigControls.VOLTE && moder.isVoLteOptedIn)
+                            control.id to ControlState(on, ControlPhase.IDLE)
                         }
                     ConfigUiState(
                         loading = false,
@@ -86,7 +96,9 @@ class ConfigViewModel(
                         userAgent = ControlState(snapshot?.getString(moder.KEY_IMS_USER_AGENT) ?: ""),
                         simSlotIndex = moder.simSlotIndex,
                     )
-                }.getOrElse { ConfigUiState(loading = false, configurable = false) }
+                }.getOrElse {
+                    ConfigUiState(loading = false, configurable = false, problem = "These settings could not be read: ${it.message ?: it.javaClass.simpleName}")
+                }
             }
             _state.value = loaded
 
@@ -111,7 +123,9 @@ class ConfigViewModel(
                         moder.restartIMSRegistration()
                     }
                 },
-                readBack = { control.isOn(moder.getBooleanValue(control.readKey)) },
+                readBack = {
+                    if (control == ConfigControls.VOLTE) moder.isVoLteConfigEnabled else control.isOn(moder.getBooleanValue(control.readKey))
+                },
             )
             updateBoolean(control.id) { it.reduce(outcome) }
         }

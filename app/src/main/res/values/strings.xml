@@ -154,7 +154,7 @@
     <string name="control_center">Controls</string>
     <string name="control_center_description">Monitoring is read-only and separate. Choose a SIM below to open every IMS, 5G, LTE+, radio, CarrierConfig, expert, and band control.</string>
     <string name="root_sim_config_persistence">Root persistence is active. SIM Config choices are saved per SIM and restored after reboot.</string>
-    <string name="shizuku_sim_config_persistence">Shizuku SIM Config changes are session-only and may reset after reboot.</string>
+    <string name="shizuku_sim_config_persistence">VoLTE stays on after a reboot. Android drops the other Shizuku changes when the phone restarts; the app applies them again once Shizuku is running.</string>
     <string name="controls_no_sim">No active SIM is available. Return to Home and confirm privileged access.</string>
     <string name="controls_safety_note">Use Automatic/NSA preference for normal use. SA-only and manual bands can remove calls, SMS, or data where the selected network is unavailable.</string>
     <string name="ims_controls_summary">VoLTE, VoWiFi, VoNR, NSA/SA architecture, radio mode, IMS restart, CarrierConfig, expert settings, and reset controls.</string>
@@ -462,7 +462,7 @@
     <string name="patch_check_device">Tensor</string>
     <string name="patch_check_firmware">Modem DB</string>
     <string name="shizuku_reapply_on_boot">Reapply after reboot</string>
-    <string name="shizuku_reapply_on_boot_summary">Saves SIM Config changes made from now on and reapplies them once Shizuku is running after a reboot. Shizuku has to start on boot (for example a fork that does).</string>
+    <string name="shizuku_reapply_on_boot_summary">Applies your saved SIM Config changes again when Shizuku is running after a reboot, or the next time you open this app. VoLTE does not need this.</string>
     <string name="radio_logs_title">Radio log capture</string>
     <string name="radio_logs_root_chip">Root</string>
     <string name="radio_logs_description">Saves the vendor RIL logs (sit-ril), the modem\'s capability logs, the radio log buffer and telephony state to a ZIP in Downloads. The capture itself is read-only; modem logging below is a separate, opt-in switch. Capture right after reproducing a problem, for example while 5G shows as advertised but not connected.</string>

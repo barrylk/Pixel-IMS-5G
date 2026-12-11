@@ -251,6 +251,10 @@ class SubscriptionModer(
         private const val CACHED_NR_BANDS_PREFIX = "cached_nr_bands_"
         private const val BAND_CACHE_VALID_PREFIX = "band_cache_valid_"
         private const val EASY_MODE_PREFIX = "easy_mode_"
+        private const val VOLTE_OPT_IN_PREFIX = "volte_opt_in_set_"
+
+        /** ProvisioningManager.KEY_VOIMS_OPT_IN_STATUS, a system API constant. */
+        private const val KEY_VOIMS_OPT_IN_STATUS = 68
         private const val ORIGINAL_CA_PREFIX = "original_tensor_ca_"
         private const val ROOT_FORCE_ACTIVE_PREFIX = "root_force_active_"
         private const val ROOT_FORCE_MASK_PREFIX = "root_force_mask_"
@@ -382,6 +386,10 @@ class SubscriptionModer(
         val nrModes: Boolean,
         val ltePlusIcon: Boolean,
         val lteCa: Boolean?,
+        /** VoLTE survives a reboot through the subscription database. */
+        val volteKept: Boolean,
+        /** The network registered this SIM for calling after the restart. */
+        val imsRegistered: Boolean,
     )
 
     /**
@@ -417,6 +425,8 @@ class SubscriptionModer(
             nrModes = nrAvailabilityIndex == 3,
             ltePlusIcon = !getBooleanValue(CarrierConfigManager.KEY_HIDE_LTE_PLUS_DATA_ICON_BOOL),
             lteCa = ca,
+            volteKept = isVoLteOptedIn,
+            imsRegistered = awaitImsRegistration(),
         )
     }
 
@@ -1695,6 +1705,11 @@ class SubscriptionModer(
     ) {
         val delta = Bundle()
         fn(delta)
+        // The carrier-config override below is gone after a reboot; the opt-in is not. It goes
+        // first so VoLTE still comes on when a future build refuses the override itself.
+        if (persistForRoot && delta.containsKey(CarrierConfigManager.KEY_CARRIER_VOLTE_AVAILABLE_BOOL)) {
+            setVoLteOptIn(delta.getBoolean(CarrierConfigManager.KEY_CARRIER_VOLTE_AVAILABLE_BOOL))
+        }
         // Root always keeps a profile; Shizuku only when "reapply after reboot" is on.
         if (
             PrivilegeManager.activeMode == PrivilegeMode.ROOT ||
@@ -1774,6 +1789,7 @@ class SubscriptionModer(
     }
 
     fun clearCarrierConfig() {
+        releaseVoLteOptIn()
         this.overrideConfig(null)
         RootCarrierConfigStore(context).clear(subscriptionId)
     }
@@ -1783,9 +1799,60 @@ class SubscriptionModer(
             check(PrivilegeManager.activeMode == PrivilegeMode.SHIZUKU || PrivilegeManager.isRootReady())
             val store = RootCarrierConfigStore(context)
             if (!store.hasProfile(subscriptionId)) return true
-            this.overrideConfig(store.load(subscriptionId))
+            val profile = store.load(subscriptionId)
+            // Profiles saved before 2.3.3 only had the temporary override; move them to the opt-in.
+            if (profile.getBoolean(CarrierConfigManager.KEY_CARRIER_VOLTE_AVAILABLE_BOOL) && !isVoLteOptedIn) setVoLteOptIn(true)
+            this.overrideConfig(profile)
             true
-        }.onFailure { Log.e(TAG, "Unable to reapply saved Root CarrierConfig", it) }.getOrDefault(false)
+        }.onFailure { Log.e(TAG, "Unable to reapply the saved CarrierConfig", it) }.getOrDefault(false)
+
+    /**
+     * True when VoLTE is kept on by the "VoIMS opt-in" in the subscription database.
+     *
+     * Since the March 2026 Pixel firmware a carrier-config override from Shizuku or root is only
+     * accepted as temporary, so VoLTE used to switch off at every reboot. The platform also turns
+     * VoLTE on when this opt-in is set, whatever the carrier config says, and the database
+     * survives reboots without Shizuku running.
+     */
+    val isVoLteOptedIn: Boolean
+        get() = runCatching {
+            this.loadCachedInterface { telephony }.getImsProvisioningInt(subscriptionId, KEY_VOIMS_OPT_IN_STATUS) == 1
+        }.getOrDefault(false)
+
+    /** Sets or clears the opt-in and returns whether the phone confirms it. Never throws. */
+    fun setVoLteOptIn(enabled: Boolean): Boolean {
+        if (subscriptionId < 0) return false
+        val phone = this.loadCachedInterface { telephony }
+        val prefs = context.getSharedPreferences(NETWORK_PREFS, Context.MODE_PRIVATE)
+        return VoLteOptIn(
+            readOptIn = { phone.getImsProvisioningInt(subscriptionId, KEY_VOIMS_OPT_IN_STATUS) == 1 },
+            writeOptIn = { phone.setImsProvisioningInt(subscriptionId, KEY_VOIMS_OPT_IN_STATUS, if (it) 1 else 0) },
+            turnOnCallingSwitch = {
+                phone.setAdvancedCallingSettingEnabled(subscriptionId, true)
+                phone.isAdvancedCallingSettingEnabled(subscriptionId)
+            },
+        ).set(enabled) { changed ->
+            if (changed) prefs.edit().putBoolean(VOLTE_OPT_IN_PREFIX + subscriptionId, enabled).apply()
+        }.also { Log.i(TAG, "VoLTE opt-in requested=$enabled confirmed=$it") }
+    }
+
+    /** Clears the opt-in only if this app set it, so a reset never undoes the carrier's own opt-in. */
+    private fun releaseVoLteOptIn() {
+        val prefs = context.getSharedPreferences(NETWORK_PREFS, Context.MODE_PRIVATE)
+        if (prefs.getBoolean(VOLTE_OPT_IN_PREFIX + subscriptionId, false)) setVoLteOptIn(false)
+    }
+
+    /**
+     * Waits for the network to register this SIM for calling after an IMS restart. The config
+     * flag alone only says VoLTE is allowed; this is what says that calls will use it.
+     */
+    suspend fun awaitImsRegistration(attempts: Int = 12): Boolean {
+        repeat(attempts) {
+            settlePause(1_000)
+            if (runCatching { isIMSRegistered }.getOrDefault(false)) return true
+        }
+        return false
+    }
 
     fun restartIMSRegistration() {
         val telephony = this.loadCachedInterface { telephony }
@@ -1932,7 +1999,7 @@ class SubscriptionModer(
         get() = this.loadCachedInterface { sub }.getSlotIndex(subscriptionId)
 
     val isVoLteConfigEnabled: Boolean
-        get() = this.getBooleanValue(CarrierConfigManager.KEY_CARRIER_VOLTE_AVAILABLE_BOOL)
+        get() = this.getBooleanValue(CarrierConfigManager.KEY_CARRIER_VOLTE_AVAILABLE_BOOL) || isVoLteOptedIn
 
     val isVoNrConfigEnabled: Boolean
         @RequiresApi(VERSION_CODES.UPSIDE_DOWN_CAKE)

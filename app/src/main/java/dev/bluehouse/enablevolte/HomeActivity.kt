@@ -364,6 +364,13 @@ fun PixelIMSApp(
         }
     }
     LaunchedEffect(subscriptions, selectedPrivilegeMode) {
+        // Root does this when its service connects; Shizuku has no such moment, so it happens here.
+        if (subscriptions.isNotEmpty() && selectedPrivilegeMode == PrivilegeMode.SHIZUKU.name) {
+            withContext(Dispatchers.IO) {
+                runCatching { ShizukuBootReapply.reapplyOncePerBoot(context.applicationContext) }
+                    .onFailure { Log.w("HomeActivity", "Unable to reapply the saved Shizuku settings", it) }
+            }
+        }
         if (
             subscriptions.isNotEmpty() &&
             selectedPrivilegeMode == PrivilegeMode.ROOT.name &&
