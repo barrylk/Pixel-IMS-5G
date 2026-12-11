@@ -21,6 +21,37 @@ data class InstalledChangelog(
 object ReleaseChangelogCatalog {
     fun forVersion(version: String): InstalledChangelog? =
         when (version.removePrefix("v")) {
+            "2.4.0" ->
+                InstalledChangelog(
+                    version = "2.4.0",
+                    items = listOf(
+                        ChangelogItem(
+                            title = "Built-in access: no root, no Shizuku app",
+                            detail = "Pair the app once with your phone's own Wireless debugging and it has the access it needs. Choose it under About > Change access mode. Root and the Shizuku app still work as before.",
+                            tone = ChangelogTone.FEATURE,
+                        ),
+                        ChangelogItem(
+                            title = "VoLTE stays on after a restart",
+                            detail = "Without root, VoLTE used to switch off at every restart. It is now kept on by the phone itself. Turn VoLTE off and on once, or run Fix 5G again, to switch to this.",
+                            tone = ChangelogTone.FIX,
+                        ),
+                        ChangelogItem(
+                            title = "Android 18 Beta 1",
+                            detail = "Tested on a Pixel 7 Pro. Android 18 lets only you turn on Wireless debugging, so after a restart the app asks you to when you want to change something. VoLTE does not need it.",
+                            tone = ChangelogTone.IMPROVEMENT,
+                        ),
+                        ChangelogItem(
+                            title = "Clear help when Shizuku does not connect",
+                            detail = "The app asks for access whenever Shizuku connects and says what is wrong instead of No active SIM. Official Shizuku 13.6 shows an empty app list on Android 17; the app explains this and links a version that works.",
+                            tone = ChangelogTone.FIX,
+                        ),
+                        ChangelogItem(
+                            title = "Fix 5G tells you if calling works",
+                            detail = "It now reports whether your network registered the SIM for calling, not only that the setting is on.",
+                            tone = ChangelogTone.IMPROVEMENT,
+                        ),
+                    ),
+                )
             "2.3.2" ->
                 InstalledChangelog(
                     version = "2.3.2",

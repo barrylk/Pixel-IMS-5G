@@ -1,20 +1,22 @@
 # Pixel IMS 5G
 
-IMS controls, radio configuration and live network diagnostics for Google Tensor Pixel phones, with **Root** and **Shizuku** backends.
+IMS controls, radio configuration and live network diagnostics for Google Tensor Pixel phones, with **built-in access** (no root, no other app), **Root** and **Shizuku** backends.
 
-[**Download 2.3.2**](https://github.com/barrylk/Pixel-IMS-5G/releases/download/v2.3.2/Pixel-IMS-5G-v2.3.2.apk) · [Release notes](https://github.com/barrylk/Pixel-IMS-5G/releases/tag/v2.3.2) · [**Root & 5G guide**](https://barrylk.github.io/pixel-ims-5g-guide/) · [Install and update guide](docs/release-guide.md) · [Changelog](CHANGELOG.md) · [Report an issue](https://github.com/barrylk/Pixel-IMS-5G/issues)
+[**Download 2.4.0**](https://github.com/barrylk/Pixel-IMS-5G/releases/download/v2.4.0/Pixel-IMS-5G-v2.4.0.apk) · [Release notes](https://github.com/barrylk/Pixel-IMS-5G/releases/tag/v2.4.0) · [**Root & 5G guide**](https://barrylk.github.io/pixel-ims-5g-guide/) · [Install and update guide](docs/release-guide.md) · [Changelog](CHANGELOG.md) · [Report an issue](https://github.com/barrylk/Pixel-IMS-5G/issues)
 
 <p align="center">
   <a href="https://github.com/barrylk/Pixel-IMS-5G/blob/main/assets/promo/pixel-ims-5g-v2.3.2-promo-vertical.mp4">
     <img src="assets/promo/v2.3.2-preview.gif" alt="Pixel IMS 5G 2.3.2 promo: Root and 5G guide in the app, Shizuku or root, Pixel 6 to Pixel 10" width="300">
   </a>
   <br>
-  <sub><b>New in 2.3.2:</b> <a href="https://github.com/barrylk/Pixel-IMS-5G/blob/main/assets/promo/pixel-ims-5g-v2.3.2-promo-vertical.mp4">watch the 2.3.2 video with sound</a> · Earlier: <a href="https://github.com/barrylk/Pixel-IMS-5G/blob/main/assets/promo/pixel-ims-5g-v2.3-promo-vertical.mp4">2.3 promo</a> · <a href="https://github.com/barrylk/Pixel-IMS-5G/blob/main/assets/promo/pixel-ims-5g-promo.mp4">16:9</a> · <a href="https://github.com/barrylk/Pixel-IMS-5G/blob/main/assets/promo/pixel-ims-5g-promo-vertical.mp4">9:16</a></sub>
+  <sub><b>2.3.2 video:</b> <a href="https://github.com/barrylk/Pixel-IMS-5G/blob/main/assets/promo/pixel-ims-5g-v2.3.2-promo-vertical.mp4">watch the 2.3.2 video with sound</a> · Earlier: <a href="https://github.com/barrylk/Pixel-IMS-5G/blob/main/assets/promo/pixel-ims-5g-v2.3-promo-vertical.mp4">2.3 promo</a> · <a href="https://github.com/barrylk/Pixel-IMS-5G/blob/main/assets/promo/pixel-ims-5g-promo.mp4">16:9</a> · <a href="https://github.com/barrylk/Pixel-IMS-5G/blob/main/assets/promo/pixel-ims-5g-promo-vertical.mp4">9:16</a></sub>
 </p>
 
-## Current release: 2.3.2
+## Current release: 2.4.0
 
-**2.3.2** brings the [Root & 5G guide](https://barrylk.github.io/pixel-ims-5g-guide/) into the app, restores the *Built by Nadeeja Nirmala* signature and NN logo, and moves the app to line icons that match the guide. Version code **45**.
+**2.4.0** gives the app its own access, so unrooted phones no longer need the Shizuku app: pair once with Wireless debugging and you are done. Without root, **VoLTE now stays on after a restart**. Works on Android 18 Beta 1. Version code **46**.
+
+**2.3.2** brought the [Root & 5G guide](https://barrylk.github.io/pixel-ims-5g-guide/) into the app, restored the *Built by Nadeeja Nirmala* signature and NN logo, and moved the app to line icons that match the guide.
 
 **2.3.1** told Shizuku users what Fix 5G can do on their phone (the modem patches need root), prepares the app's hidden system calls for Android 18, and requests hidden-API access only once. Below is what 2.3 introduced.
 
@@ -43,20 +45,21 @@ The optimized release APK is signed with the established public release identity
 
 ## Requirements and access
 
-The app targets Tensor Pixels from Pixel 6 through Pixel 10 and includes support for Android 16 and Android 17. Device, firmware and carrier behavior varies. Development and field testing have included a Pixel 7 Pro running Android 17; this does not establish validation of every model or carrier.
+The app targets Tensor Pixels from Pixel 6 through Pixel 10 and includes support for Android 16, Android 17 and Android 18 Beta 1. Device, firmware and carrier behavior varies. Development and field testing have included a Pixel 7 Pro running Android 17 and Android 18 Beta 1; this does not establish validation of every model or carrier.
 
 | Backend | Available scope |
 | --- | --- |
 | Root: Magisk, KernelSU / KernelSU Next, or APatch | Supported IMS and radio controls, privileged diagnostics, and regional modem patch installation through the module manager |
-| Shizuku | Supported Android-side IMS and radio configuration and diagnostics; cannot install or mount the vendor modem database |
+| Built-in access: no root, no other app; pair once with Wireless debugging | Supported Android-side IMS and radio configuration and diagnostics; cannot install or mount the vendor modem database |
+| Shizuku app | The same as built-in access. On Android 17 official Shizuku 13.6 lists no apps; use a build that supports it, or built-in access |
 
 KernelSU users must grant Superuser access to Pixel IMS 5G. This app's single-file modem module does not require a mounting metamodule. Band and radio requests still depend on what the firmware exposes and accepts.
 
 ## Install or update
 
-1. Download [Pixel-IMS-5G-v2.2.10.apk](https://github.com/barrylk/Pixel-IMS-5G/releases/download/v2.2.10/Pixel-IMS-5G-v2.2.10.apk).
+1. Download [Pixel-IMS-5G-v2.4.0.apk](https://github.com/barrylk/Pixel-IMS-5G/releases/download/v2.4.0/Pixel-IMS-5G-v2.4.0.apk).
 2. Install it over an existing public GitHub release, or install it as a new app.
-3. Open Pixel IMS 5G, choose Root or Shizuku and approve access in that manager.
+3. Open Pixel IMS 5G and choose **built-in access**, Root or the Shizuku app. For built-in access tap **Start pairing**, turn on Wireless debugging, open **Pair device with pairing code** and type the code into the app's notification.
 4. Select the intended SIM and review Setup. Start with **Automatic** bands and a normal LTE + NR preference.
 5. Use the action offered for a failing Setup check, then inspect the actual network state.
 
@@ -110,7 +113,9 @@ An earlier Dialog Sri Lanka capture on a Pixel 7 Pro recorded LTE B3 + B1 + B41 
 | APK will not update the installed app | Check signing identity; a locally signed test build needs its original key |
 | 5G icon but LTE measurements | Run a field test and inspect connected NR / serving NR evidence |
 | Service lost after changing bands or mode | Restore Automatic bands or use Undo/recovery |
-| Shizuku settings unavailable | Start Shizuku and confirm the app has permission |
+| Shizuku settings unavailable | Follow the message on Home, or switch to built-in access in About › Change access mode |
+| Built-in access is off | Connect to Wi-Fi. On Android 18 turn on Wireless debugging, then reopen the app |
+| VoLTE is on but calls use 2G/3G | Restart once. If Wi-Fi calling is preferred but your carrier does not support it, switch Wi-Fi off briefly or prefer mobile network. Otherwise ask your carrier whether VoLTE is active on the SIM |
 
 Reports exclude phone number, IMSI and ICCID, but cell IDs and measurements can indicate approximate location. Review exports before sharing them in [issues](https://github.com/barrylk/Pixel-IMS-5G/issues).
 

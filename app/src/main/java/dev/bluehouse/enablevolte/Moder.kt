@@ -1800,7 +1800,7 @@ class SubscriptionModer(
             val store = RootCarrierConfigStore(context)
             if (!store.hasProfile(subscriptionId)) return true
             val profile = store.load(subscriptionId)
-            // Profiles saved before 2.3.3 only had the temporary override; move them to the opt-in.
+            // Profiles saved before 2.4.0 only had the temporary override; move them to the opt-in.
             if (profile.getBoolean(CarrierConfigManager.KEY_CARRIER_VOLTE_AVAILABLE_BOOL) && !isVoLteOptedIn) setVoLteOptIn(true)
             this.overrideConfig(profile)
             true
