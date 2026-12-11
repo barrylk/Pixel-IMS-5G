@@ -184,6 +184,16 @@ class HomeActivity : ComponentActivity() {
         handleUpdateIntent(intent)
     }
 
+    override fun onStart() {
+        super.onStart()
+        BuiltInAccess.appOnScreen = true
+    }
+
+    override fun onStop() {
+        BuiltInAccess.appOnScreen = false
+        super.onStop()
+    }
+
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)

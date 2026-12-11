@@ -21,7 +21,6 @@ import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
 import dev.bluehouse.enablevolte.HomeActivity
 import dev.bluehouse.enablevolte.R
-import java.net.NetworkInterface
 import kotlin.concurrent.thread
 
 /**
@@ -118,7 +117,7 @@ class BuiltInPairingService : Service() {
 
                 override fun onServiceResolved(info: NsdServiceInfo) {
                     // Another phone on the same Wi-Fi may be pairing too.
-                    if (!isThisPhone(info)) return
+                    if (!DebuggingPort.isThisPhone(info)) return
                     main.post {
                         if (busy || listener == null) return@post
                         BuiltInAccess.report(BuiltInPhase.NEEDS_CODE)
@@ -127,14 +126,6 @@ class BuiltInPairingService : Service() {
                 }
             },
         )
-    }
-
-    private fun isThisPhone(info: NsdServiceInfo): Boolean {
-        @Suppress("DEPRECATION")
-        val host = info.host ?: return false
-        return runCatching {
-            NetworkInterface.getNetworkInterfaces().asSequence().any { nic -> nic.inetAddresses.asSequence().any { it == host } }
-        }.getOrDefault(false)
     }
 
     private fun base(title: String, text: String) = NotificationCompat.Builder(this, CHANNEL)

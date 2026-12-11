@@ -9,6 +9,7 @@ import android.content.Context
 import android.content.pm.PackageManager
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
+import android.os.Build
 import android.os.Process
 import android.provider.Settings
 import android.util.Log
@@ -18,6 +19,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import rikka.shizuku.Shizuku
+import java.io.IOException
 import java.util.UUID
 import kotlin.random.Random
 
@@ -45,9 +47,13 @@ object BuiltInAccess {
     private const val KEY_PORT = "port"
     private const val KEY_TOKEN = "token"
     private const val KEY_SWITCHED_ON = "switched_debugging_on"
+    private const val KEY_SWITCH_REFUSED = "switch_refused_by"
     private const val ADB_WIFI = "adb_wifi_enabled"
-    private const val MANAGE_DEBUGGING = "android.permission.MANAGE_DEBUGGING"
     private const val NOT_ANSWERING = "Wireless debugging did not answer. Check that it is on and that Wi-Fi is connected."
+
+    /** Set by the app's only activity. Android reports a background job as visible, so it cannot be asked. */
+    @Volatile
+    var appOnScreen = false
 
     private val _state = MutableStateFlow(BuiltInState())
     val state: StateFlow<BuiltInState> = _state.asStateFlow()
@@ -131,14 +137,20 @@ object BuiltInAccess {
 
     /**
      * Whether the app may switch Wireless debugging on by itself. The helper grants
-     * WRITE_SECURE_SETTINGS on its first start, which is enough up to Android 17. Android 18 asks
-     * for MANAGE_DEBUGGING as well, which only system apps get, so there the user has to do it.
+     * WRITE_SECURE_SETTINGS on its first start, which is enough up to Android 17. Android 18 wants a
+     * permission only system apps get and refuses, so there the user has to do it. That permission
+     * exists on older versions too, so only the refusal itself tells; it is remembered per system build.
      */
-    fun canSwitchDebugging(context: Context): Boolean {
-        fun held(name: String) = context.checkSelfPermission(name) == PackageManager.PERMISSION_GRANTED
-        val needsMore = runCatching { context.packageManager.getPermissionInfo(MANAGE_DEBUGGING, 0) }.isSuccess
-        return held(Manifest.permission.WRITE_SECURE_SETTINGS) && (!needsMore || held(MANAGE_DEBUGGING))
-    }
+    fun canSwitchDebugging(context: Context): Boolean =
+        context.checkSelfPermission(Manifest.permission.WRITE_SECURE_SETTINGS) == PackageManager.PERMISSION_GRANTED &&
+            prefs(context).getString(KEY_SWITCH_REFUSED, null) != Build.FINGERPRINT
+
+    private fun switchDebuggingOn(context: Context): Boolean = runCatching { Settings.Global.putInt(context.contentResolver, ADB_WIFI, 1) }
+        .onFailure {
+            Log.w(TAG, "Unable to switch Wireless debugging on", it)
+            if (it is SecurityException) prefs(context).edit().putString(KEY_SWITCH_REFUSED, Build.FINGERPRINT).apply()
+        }
+        .isSuccess
 
     /** Pairs with the port and code of the open "Pair device with pairing code" dialog, then starts the helper. */
     fun pairAndStart(context: Context, pairingPort: Int, code: String): Boolean {
@@ -165,10 +177,7 @@ object BuiltInAccess {
         if (!isPaired(context) || !onWifi(context)) return false
         if (wirelessDebuggingOn(context)) return start(context)
         if (canSwitchDebugging(context)) {
-            val switched = runCatching { Settings.Global.putInt(context.contentResolver, ADB_WIFI, 1) }
-                .onFailure { Log.w(TAG, "Unable to switch Wireless debugging on", it) }
-                .isSuccess
-            if (switched) {
+            if (switchDebuggingOn(context)) {
                 prefs(context).edit().putBoolean(KEY_SWITCHED_ON, true).apply()
                 return start(context)
             }
@@ -203,9 +212,11 @@ object BuiltInAccess {
                 // a second to detach; without both it was sometimes gone before it had begun.
                 val output = adb.shell(
                     "trap '' HUP; pm grant ${context.packageName} ${Manifest.permission.WRITE_SECURE_SETTINGS}; $command sleep 1; echo started",
+                    timeoutMs = 20_000,
+                    done = ::isRunning,
                 )
-                Log.i(TAG, "Start command: ${output.trim()}")
-                check(waitFor(12_000, ::isRunning)) { "The helper was started but did not connect. Try again." }
+                checkNotNull(output) { "The helper was started but did not connect. Try again." }
+                Log.i(TAG, "Helper connected ${output.trim()}")
             }
         }
         val error = outcome.exceptionOrNull()
@@ -218,12 +229,14 @@ object BuiltInAccess {
                 when (error) {
                     is AdbPairingRequiredException -> "This phone no longer knows the app. Pair it again."
                     // The search for the daemon gives up with one of these.
-                    is InterruptedException, is java.io.IOException -> NOT_ANSWERING
+                    is InterruptedException, is IOException -> NOT_ANSWERING
                     else -> error.message ?: NOT_ANSWERING
                 },
             )
             return false
         }
+        // It is on already, so this changes nothing, but it shows now whether this Android allows it later.
+        if (canSwitchDebugging(context)) switchDebuggingOn(context)
         report(BuiltInPhase.RUNNING)
         return true
     }
@@ -233,7 +246,16 @@ object BuiltInAccess {
         val port = tlsPort()
         if (port > 0) return adb.connect(LocalAdb.HOST, port)
         // The announcement on the local network; it also covers the moment after switching debugging on.
-        return adb.connectTls(context, searchMs)
+        return DebuggingPort.tryEach(context, searchMs) { found ->
+            try {
+                adb.connect(LocalAdb.HOST, found)
+            } catch (e: AdbPairingRequiredException) {
+                throw e
+            } catch (e: IOException) {
+                Log.i(TAG, "Port $found does not answer: ${e.message}")
+                false
+            }
+        }
     }
 
     @SuppressLint("PrivateApi")
