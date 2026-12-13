@@ -1,5 +1,11 @@
 # Changelog
 
+### Unreleased
+
+- **Corrected 5G guidance without root.** Fix 5G told unrooted Pixel 6 to 8 users that root is not needed for 5G. With a Sri Lankan SIM (MCC 413) every Pixel needs root for 5G: Pixel 6, 7 and 8 for the carrier database (`cfg.db`) patch, Pixel 9 and 10 for that patch and the 5G band patch. VoLTE and LTE+ still work without root.
+- For other countries the app now says that root may be needed, instead of saying that the settings are enough.
+- The root & 5G guide button is shown to every unrooted user on the Fix 5G card. This corrects the 2.3.1 entry below.
+
 ### 2.4.2 - Built-in access connects reliably
 
 - Setup could stay on "Connecting…" forever: the ADB library sometimes misses the end of a command's output. The app now waits for its helper instead, with a time limit.

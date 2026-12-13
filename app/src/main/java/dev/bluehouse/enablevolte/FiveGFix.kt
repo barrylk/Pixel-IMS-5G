@@ -97,16 +97,22 @@ data class FiveGPlan(
     val explanation: String,
 )
 
-/** What a Shizuku user should know about the modem half of Fix 5G on this phone. */
+/** What a user without root (built-in access or Shizuku) should know about the modem half of Fix 5G on this phone. */
 enum class ShizukuFiveGNote {
-    /** Pixel 6 to 8: the modem reports its own 5G bands, so the settings Shizuku applies are the fix. */
-    SETTINGS_ENOUGH,
-    /** Pixel 10 on a Sri Lankan SIM: the phone hides its 5G bands; only the root 5G band patch fixes it. */
-    NEEDS_ROOT_FOR_5G_BANDS,
-    /** Pixel 9 / 10 elsewhere: the network may or may not be in the modem's table; only root can check. */
+    /** Pixel 6 to 8 on a Sri Lankan SIM: 5G needs the carrier database (cfg.db) patch. */
+    NEEDS_ROOT_FOR_CARRIER_PATCH,
+    /** Pixel 9 / 10 on a Sri Lankan SIM: 5G needs the carrier database patch and the 5G band patch. */
+    NEEDS_ROOT_FOR_BOTH_PATCHES,
+    /** Pixel 6 to 8 elsewhere: the carrier may or may not have a 5G profile in cfg.db. */
+    ROOT_MAY_BE_NEEDED,
+    /** Pixel 9 / 10 elsewhere: the network may also be missing from the modem's 5G band table; only root can check. */
     ROOT_TO_CHECK,
     /** A device this app does not know. */
     UNKNOWN_DEVICE,
+    ;
+
+    /** 5G is known not to work without root here, rather than only possibly needing it. */
+    val needsRoot: Boolean get() = this == NEEDS_ROOT_FOR_CARRIER_PATCH || this == NEEDS_ROOT_FOR_BOTH_PATCHES
 }
 
 object FiveGFixPlanner {
@@ -118,33 +124,47 @@ object FiveGFixPlanner {
     /** Pixel 10 family: verified to pick its 5G bands from the table (Pixel 10 Pro XL, 2026-12-03). */
     private val TABLE_DEVICES_VERIFIED = setOf("frankel", "blazer", "mustang", "rango", "stallion")
 
-    /** Pixel 9 family: same modem generation, table not yet verified on hardware. */
+    /** Pixel 9 family: same modem generation; a Sri Lankan SIM needs both patches here too. */
     private val TABLE_DEVICES_LIKELY = setOf("tokay", "caiman", "komodo", "comet", "tegu")
 
-    /** Shizuku cannot read the modem's table, so this works from the model and the SIM's country only. */
+    /**
+     * Countries whose carriers have no profile of their own in cfg.db. They fall back to the `wildcard`
+     * profile, which has no 5G, so no Pixel gets 5G there without the carrier database patch.
+     * Sri Lanka: 413-01, 413-02, 413-05 and 413-08; confirmed by field tests.
+     */
+    private val MCCS_WITHOUT_CARRIER_PROFILE = setOf("413")
+
+    /** Without root the modem's files cannot be read, so this works from the model and the SIM's country only. */
     fun shizukuNote(device: String, plmn: String?): ShizukuFiveGNote {
         val d = device.lowercase()
-        val mcc = plmn?.take(3)
-        return when {
-            d in OWN_REPORT_DEVICES -> ShizukuFiveGNote.SETTINGS_ENOUGH
-            d in TABLE_DEVICES_VERIFIED && mcc != null && mcc in UeCapabilityMap.VALIDATED_MCCS -> ShizukuFiveGNote.NEEDS_ROOT_FOR_5G_BANDS
-            d in TABLE_DEVICES_VERIFIED || d in TABLE_DEVICES_LIKELY -> ShizukuFiveGNote.ROOT_TO_CHECK
+        val noCarrierProfile = plmn?.take(3) in MCCS_WITHOUT_CARRIER_PROFILE
+        return when (d) {
+            in OWN_REPORT_DEVICES ->
+                if (noCarrierProfile) ShizukuFiveGNote.NEEDS_ROOT_FOR_CARRIER_PATCH else ShizukuFiveGNote.ROOT_MAY_BE_NEEDED
+            in TABLE_DEVICES_VERIFIED, in TABLE_DEVICES_LIKELY ->
+                if (noCarrierProfile) ShizukuFiveGNote.NEEDS_ROOT_FOR_BOTH_PATCHES else ShizukuFiveGNote.ROOT_TO_CHECK
             else -> ShizukuFiveGNote.UNKNOWN_DEVICE
         }
     }
 
+    fun shizukuTitle(note: ShizukuFiveGNote): String =
+        if (note.needsRoot) "5G on this phone needs root" else "5G may need root on this phone"
+
     fun shizukuMessage(note: ShizukuFiveGNote): String = when (note) {
-        ShizukuFiveGNote.SETTINGS_ENOUGH ->
-            "Root is not needed for 5G on this phone: its modem reports its own 5G bands, so Fix 5G's carrier settings do the work. " +
-                "The original carrier database fix needs root and helps only on some networks."
-        ShizukuFiveGNote.NEEDS_ROOT_FOR_5G_BANDS ->
-            "On a Pixel 10 in Sri Lanka, Fix 5G's settings are not enough on their own: the modem hides its 5G bands from the tower. " +
-                "The 5G band patch fixes that, and it needs root (KernelSU, Magisk or APatch)."
+        ShizukuFiveGNote.NEEDS_ROOT_FOR_CARRIER_PATCH ->
+            "With a Sri Lankan SIM, 5G on a Pixel 6, 7 or 8 needs root (KernelSU, Magisk or APatch) for the carrier database (cfg.db) patch: " +
+                "the modem has no 5G profile for Sri Lankan networks. VoLTE and LTE+ still work without root."
+        ShizukuFiveGNote.NEEDS_ROOT_FOR_BOTH_PATCHES ->
+            "With a Sri Lankan SIM, 5G on a Pixel 9 or 10 needs root (KernelSU, Magisk or APatch) for two patches: " +
+                "the carrier database (cfg.db) patch and the 5G band patch. VoLTE and LTE+ still work without root."
+        ShizukuFiveGNote.ROOT_MAY_BE_NEEDED ->
+            "These settings may not be enough for 5G. If 5G does not appear, the modem may have no 5G profile for your carrier; " +
+                "the carrier database (cfg.db) patch may help, and it needs root."
         ShizukuFiveGNote.ROOT_TO_CHECK ->
-            "Fix 5G applies the carrier settings without root. If 5G still does not appear, this phone may be hiding its 5G bands " +
-                "on your network; only root can check the modem's table and install the 5G band patch."
+            "These settings may not be enough for 5G. If 5G does not appear, the modem may have no 5G profile for your carrier " +
+                "or may be hiding its 5G bands; checking that and installing the patches needs root."
         ShizukuFiveGNote.UNKNOWN_DEVICE ->
-            "Fix 5G applies the carrier settings without root. Checking the modem and installing its patches needs root."
+            "These settings may not be enough for 5G. Checking the modem and installing its patches needs root."
     }
 
     fun reportFor(status: CapabilityPatchStatus?, plmn: String?): BandReport {
