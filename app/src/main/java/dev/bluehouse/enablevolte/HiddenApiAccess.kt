@@ -8,9 +8,11 @@ import java.util.concurrent.atomic.AtomicBoolean
  * Opens hidden-API access once per process.
  *
  * Android 17 warns when VMRuntime.setHiddenApiExemptions() runs more than once and says a future
- * release will ignore or reject repeated calls. Every entry point (activity, tiles, boot receiver,
- * persistence) used to call it, sometimes twice in a row; now the first caller does it and the
- * rest return immediately. A failure is logged instead of crashing the app.
+ * release will ignore or reject repeated calls. Calling it once here only avoids needless repeats;
+ * it does NOT protect the app from that change: the platform reportedly makes the first call itself
+ * (PR 30), so this one already counts as a repeat. If a future release rejects it, the failure is
+ * logged and the app opens, but hidden calls made in the app process stop working. The way out is to
+ * make those calls in the privileged helper instead: docs/plans/2.5-hidden-api.md.
  */
 object HiddenApiAccess {
     private val done = AtomicBoolean(false)

@@ -25,7 +25,6 @@ import dev.bluehouse.enablevolte.FiveGFixAction
 import dev.bluehouse.enablevolte.FiveGFixUiState
 import dev.bluehouse.enablevolte.FiveGFixViewModel
 import dev.bluehouse.enablevolte.FiveGFixPlanner
-import dev.bluehouse.enablevolte.ShizukuFiveGNote
 import dev.bluehouse.enablevolte.ReadinessRules
 import dev.bluehouse.enablevolte.ui.theme.IosType
 
@@ -66,9 +65,7 @@ internal fun FiveGFixContent(
     val shizukuNote = FiveGFixPlanner.shizukuNote(android.os.Build.DEVICE, ui.plmn)
     val title = when {
         ui.loading -> "Checking what this phone tells the tower…"
-        !ui.rootMode && shizukuNote == ShizukuFiveGNote.SETTINGS_ENOUGH -> "No root needed for 5G here"
-        !ui.rootMode && shizukuNote == ShizukuFiveGNote.NEEDS_ROOT_FOR_5G_BANDS -> "5G on this phone needs root"
-        !ui.rootMode -> "Fix 5G settings without root"
+        !ui.rootMode -> FiveGFixPlanner.shizukuTitle(shizukuNote)
         ui.rebootNeeded || report == BandReport.FIX_PENDING_REBOOT -> "Reboot to finish the fix"
         report == BandReport.HIDDEN -> "This phone hides its 5G bands"
         report == BandReport.FIXED_BY_PATCH -> "5G bands fixed"
@@ -82,7 +79,7 @@ internal fun FiveGFixContent(
         eyebrow = "Fix 5G" + if (network.isNotBlank()) " · $network" else "",
         body = when {
             ui.loading -> "Reading the modem's capability table for this SIM."
-            !ui.rootMode -> "Fix 5G turns on VoLTE, VoNR, the LTE+ icon, LTE+ and 5G for this SIM. " +
+            !ui.rootMode -> "Fix 5G turns on VoLTE, VoNR, the LTE+ icon, LTE+ and the Android 5G settings for this SIM. " +
                 FiveGFixPlanner.shizukuMessage(shizukuNote)
             else -> plan?.explanation
         },
@@ -99,7 +96,7 @@ internal fun FiveGFixContent(
             enabled = !busy && !ui.loading && ui.plmn != null,
             modifier = Modifier.fillMaxWidth(),
         )
-        if (!ui.rootMode && shizukuNote != ShizukuFiveGNote.SETTINGS_ENOUGH) {
+        if (!ui.rootMode) {
             val context = androidx.compose.ui.platform.LocalContext.current
             Spacer(Modifier.size(6.dp))
             TonalPillButton(
@@ -129,7 +126,7 @@ internal fun FiveGFixContent(
         val carrier = ui.carrier
         ListRow(
             "Carrier database fix",
-            subtitle = "The original fix (cfg.db) used on Pixel 6, 6a, 7, 7 Pro, 7a and 8.",
+            subtitle = "The original fix (cfg.db): gives carriers without their own profile one with 5G. Pixel 6 to 10.",
             leading = { IconTile(AppIcons.Storage, IosColors.indigo) },
         ) {
             when {

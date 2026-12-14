@@ -21,6 +21,22 @@ data class InstalledChangelog(
 object ReleaseChangelogCatalog {
     fun forVersion(version: String): InstalledChangelog? =
         when (version.removePrefix("v")) {
+            "2.4.3" ->
+                InstalledChangelog(
+                    version = "2.4.3",
+                    items = listOf(
+                        ChangelogItem(
+                            title = "Corrected: 5G in Sri Lanka needs root",
+                            detail = "The app said that a Pixel 6 to 8 does not need root for 5G. With a Sri Lankan SIM every Pixel does. Fix 5G now says what your phone needs. VoLTE and LTE+ still work without root.",
+                            tone = ChangelogTone.FIX,
+                        ),
+                        ChangelogItem(
+                            title = "WhatsApp channel",
+                            detail = "Tap the WhatsApp icon on Home, or open About, for updates and news about the app.",
+                            tone = ChangelogTone.FEATURE,
+                        ),
+                    ),
+                )
             "2.4.2" ->
                 InstalledChangelog(
                     version = "2.4.2",
@@ -116,7 +132,7 @@ object ReleaseChangelogCatalog {
                     items = listOf(
                         ChangelogItem(
                             title = "Fix 5G explains what Shizuku can do",
-                            detail = "Without root, Fix 5G still turns on VoLTE, VoNR, the LTE+ icon, LTE+ and 5G. The card now says, for your phone and SIM, whether that is enough: on a Pixel 6 to 8 it is; a Pixel 10 in Sri Lanka also needs the 5G band patch, which needs root.",
+                            detail = "Without root, Fix 5G still turns on VoLTE, VoNR, the LTE+ icon, LTE+ and 5G. The card now says, for your phone and SIM, whether 5G also needs root. With a Sri Lankan SIM it does: for the carrier database patch on every Pixel, and also for the 5G band patch on a Pixel 9 or 10.",
                             tone = ChangelogTone.FEATURE,
                         ),
                         ChangelogItem(

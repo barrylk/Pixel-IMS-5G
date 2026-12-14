@@ -2,7 +2,7 @@
 
 IMS controls, radio configuration and live network diagnostics for Google Tensor Pixel phones, with **built-in access** (no root, no other app), **Root** and **Shizuku** backends.
 
-[**Download 2.4.2**](https://github.com/barrylk/Pixel-IMS-5G/releases/download/v2.4.2/Pixel-IMS-5G-v2.4.2.apk) · [Release notes](https://github.com/barrylk/Pixel-IMS-5G/releases/tag/v2.4.2) · [**Root & 5G guide**](https://barrylk.github.io/pixel-ims-5g-guide/) · [Install and update guide](docs/release-guide.md) · [Changelog](CHANGELOG.md) · [Report an issue](https://github.com/barrylk/Pixel-IMS-5G/issues)
+[**Download 2.4.3**](https://github.com/barrylk/Pixel-IMS-5G/releases/download/v2.4.3/Pixel-IMS-5G-v2.4.3.apk) · [Release notes](https://github.com/barrylk/Pixel-IMS-5G/releases/tag/v2.4.3) · [**Root & 5G guide**](https://barrylk.github.io/pixel-ims-5g-guide/) · [Install and update guide](docs/release-guide.md) · [Changelog](CHANGELOG.md) · [Report an issue](https://github.com/barrylk/Pixel-IMS-5G/issues)
 
 <p align="center">
   <a href="https://github.com/barrylk/Pixel-IMS-5G/blob/main/assets/promo/pixel-ims-5g-v2.3.2-promo-vertical.mp4">
@@ -12,9 +12,9 @@ IMS controls, radio configuration and live network diagnostics for Google Tensor
   <sub><b>2.3.2 video:</b> <a href="https://github.com/barrylk/Pixel-IMS-5G/blob/main/assets/promo/pixel-ims-5g-v2.3.2-promo-vertical.mp4">watch the 2.3.2 video with sound</a> · Earlier: <a href="https://github.com/barrylk/Pixel-IMS-5G/blob/main/assets/promo/pixel-ims-5g-v2.3-promo-vertical.mp4">2.3 promo</a> · <a href="https://github.com/barrylk/Pixel-IMS-5G/blob/main/assets/promo/pixel-ims-5g-promo.mp4">16:9</a> · <a href="https://github.com/barrylk/Pixel-IMS-5G/blob/main/assets/promo/pixel-ims-5g-promo-vertical.mp4">9:16</a></sub>
 </p>
 
-## Current release: 2.4.2
+## Current release: 2.4.3
 
-**2.4.2** makes built-in access connect reliably, also after a restart. Version code **48**.
+**2.4.3** corrects the 5G guidance for phones without root and adds the WhatsApp channel. Version code **49**.
 
 **2.4.1** asks for your vote on the future of the app, on Home and in About.
 
@@ -43,6 +43,8 @@ IMS controls, radio configuration and live network diagnostics for Google Tensor
 | Pixel 9 / 10 on a network the modem's table lists | The carrier's 5G profile | Carrier settings and the original carrier database fix |
 | Pixel 9 / 10 on a network the table does not list (e.g. Sri Lanka) | No 5G bands, so no 5G | Carrier settings, the original fix **and** the 5G band patch |
 
+Both patches need root. **With a Sri Lankan SIM no Pixel gets 5G without root:** Pixel 6, 7 and 8 need the carrier database (`cfg.db`) patch, and Pixel 9 and 10 need both patches. VoLTE and LTE+ still work without root. In other countries root may be needed for 5G.
+
 The 5G band patch is applied automatically only where it was verified on air (Sri Lanka, MCC 413). For other countries it is offered under **Manual patches**.
 
 The optimized release APK is signed with the established public release identity and verified after publication; see the [verification details](docs/release-guide.md#public-apk-verification).
@@ -61,7 +63,7 @@ KernelSU users must grant Superuser access to Pixel IMS 5G. This app's single-fi
 
 ## Install or update
 
-1. Download [Pixel-IMS-5G-v2.4.2.apk](https://github.com/barrylk/Pixel-IMS-5G/releases/download/v2.4.2/Pixel-IMS-5G-v2.4.2.apk).
+1. Download [Pixel-IMS-5G-v2.4.3.apk](https://github.com/barrylk/Pixel-IMS-5G/releases/download/v2.4.3/Pixel-IMS-5G-v2.4.3.apk).
 2. Install it over an existing public GitHub release, or install it as a new app.
 3. Open Pixel IMS 5G and choose **built-in access**, Root or the Shizuku app. For built-in access tap **Start pairing**, turn on Wireless debugging, open **Pair device with pairing code** and type the code into the app's notification.
 4. Select the intended SIM and review Setup. Start with **Automatic** bands and a normal LTE + NR preference.

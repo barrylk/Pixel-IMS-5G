@@ -92,15 +92,61 @@ class FiveGFixPlannerTest {
         assertFalse(plan.needsCarrierPatch)
     }
 
+    private val pixel6To8 = listOf(
+        "oriole", "raven", "bluejay", "panther", "cheetah", "lynx", "tangorpro", "felix", "shiba", "husky", "akita",
+    )
+    private val pixel9And10 = listOf(
+        "tokay", "caiman", "komodo", "comet", "tegu", "frankel", "blazer", "mustang", "rango", "stallion",
+    )
+
     @Test
-    fun shizukuNoteFollowsModelAndCountry() {
-        assertEquals(ShizukuFiveGNote.SETTINGS_ENOUGH, FiveGFixPlanner.shizukuNote("cheetah", "41302"))
-        assertEquals(ShizukuFiveGNote.NEEDS_ROOT_FOR_5G_BANDS, FiveGFixPlanner.shizukuNote("mustang", "41302"))
-        assertEquals(ShizukuFiveGNote.ROOT_TO_CHECK, FiveGFixPlanner.shizukuNote("mustang", "40420"))
-        assertEquals(ShizukuFiveGNote.ROOT_TO_CHECK, FiveGFixPlanner.shizukuNote("tokay", "41302"))
-        assertEquals(ShizukuFiveGNote.UNKNOWN_DEVICE, FiveGFixPlanner.shizukuNote("generic", "41302"))
+    fun withASriLankanSimEveryPixelNeedsRootFor5G() {
+        for (plmn in listOf("41301", "41302", "41305", "41308")) {
+            for (device in pixel6To8) {
+                assertEquals(device, ShizukuFiveGNote.NEEDS_ROOT_FOR_CARRIER_PATCH, FiveGFixPlanner.shizukuNote(device, plmn))
+            }
+            for (device in pixel9And10) {
+                assertEquals(device, ShizukuFiveGNote.NEEDS_ROOT_FOR_BOTH_PATCHES, FiveGFixPlanner.shizukuNote(device, plmn))
+            }
+        }
+    }
+
+    @Test
+    fun elsewhereOrWithoutASimRootMayBeNeeded() {
+        for (plmn in listOf("40420", "", null)) {
+            for (device in pixel6To8) {
+                assertEquals(device, ShizukuFiveGNote.ROOT_MAY_BE_NEEDED, FiveGFixPlanner.shizukuNote(device, plmn))
+            }
+            for (device in pixel9And10) {
+                assertEquals(device, ShizukuFiveGNote.ROOT_TO_CHECK, FiveGFixPlanner.shizukuNote(device, plmn))
+            }
+        }
         assertEquals(ShizukuFiveGNote.ROOT_TO_CHECK, FiveGFixPlanner.shizukuNote("MUSTANG", null))
-        assertTrue(FiveGFixPlanner.shizukuMessage(ShizukuFiveGNote.NEEDS_ROOT_FOR_5G_BANDS).contains("needs root"))
+        assertEquals(ShizukuFiveGNote.UNKNOWN_DEVICE, FiveGFixPlanner.shizukuNote("generic", "41302"))
+    }
+
+    @Test
+    fun sriLankanMessagesNameThePatchesAndWhatWorksWithoutRoot() {
+        val carrierOnly = FiveGFixPlanner.shizukuMessage(ShizukuFiveGNote.NEEDS_ROOT_FOR_CARRIER_PATCH)
+        val both = FiveGFixPlanner.shizukuMessage(ShizukuFiveGNote.NEEDS_ROOT_FOR_BOTH_PATCHES)
+        for (message in listOf(carrierOnly, both)) {
+            assertTrue(message, message.contains("needs root"))
+            assertTrue(message, message.contains("cfg.db"))
+            assertTrue(message, message.contains("VoLTE and LTE+ still work without root"))
+        }
+        assertFalse(carrierOnly.contains("5G band patch"))
+        assertTrue(both.contains("5G band patch"))
+    }
+
+    @Test
+    fun noNoteClaimsTheSettingsAloneAreEnough() {
+        for (note in ShizukuFiveGNote.values()) {
+            val title = FiveGFixPlanner.shizukuTitle(note)
+            val message = FiveGFixPlanner.shizukuMessage(note)
+            assertEquals(if (note.needsRoot) "5G on this phone needs root" else "5G may need root on this phone", title)
+            assertTrue(message, message.contains("needs root"))
+            if (!note.needsRoot) assertTrue(message, message.contains("may not be enough for 5G"))
+        }
     }
 
     @Test

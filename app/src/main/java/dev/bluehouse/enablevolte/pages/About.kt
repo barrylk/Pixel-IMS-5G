@@ -79,6 +79,10 @@ private const val UPSTREAM_PROJECT = "https://github.com/kyujin-cho/pixel-volte-
 private const val MODEM_PATCH_REFERENCE = "https://github.com/vchikalkin/Pixel-Modem-Fix"
 private const val GPL = "https://www.gnu.org/licenses/gpl-3.0.html"
 
+/** The "Built By Nadeeja Nirmala" WhatsApp channel: releases and news about the app. */
+const val WHATSAPP_CHANNEL_URL = "https://whatsapp.com/channel/0029VbES34PHgZWYzGgBZE46"
+val WhatsAppGreen = Color(0xFF25D366)
+
 /** The Pixel IMS 5G root and 5G guide (firmware, rooting, Play Integrity, Fix 5G). */
 const val GUIDE_URL = "https://barrylk.github.io/pixel-ims-5g-guide/"
 
@@ -210,6 +214,13 @@ fun About() {
 
         GroupLabel(stringResource(R.string.developer))
         GroupCard {
+            ListRow(
+                "WhatsApp channel",
+                subtitle = "Updates and news about the app",
+                onClick = { open(WHATSAPP_CHANNEL_URL) },
+                leading = { IconTile(AppIcons.WhatsApp, WhatsAppGreen) },
+            ) { Chevron() }
+            IconRowDivider()
             ListRow("Website", subtitle = "nirmala.is-a.dev", onClick = { open(WEBSITE) }, leading = { IconTile(AppIcons.Globe, IosColors.blue) }) { Chevron() }
             IconRowDivider()
             ListRow("GitHub", subtitle = "barrylk", onClick = { open(GITHUB_PROFILE) }, leading = { IconTile(AppIcons.Github, Color(0xFF24292F)) }) { Chevron() }
