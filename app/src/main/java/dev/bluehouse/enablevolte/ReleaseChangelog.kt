@@ -116,7 +116,7 @@ object ReleaseChangelogCatalog {
                     items = listOf(
                         ChangelogItem(
                             title = "Fix 5G explains what Shizuku can do",
-                            detail = "Without root, Fix 5G still turns on VoLTE, VoNR, the LTE+ icon, LTE+ and 5G. The card now says, for your phone and SIM, whether that is enough: on a Pixel 6 to 8 it is; a Pixel 10 in Sri Lanka also needs the 5G band patch, which needs root.",
+                            detail = "Without root, Fix 5G still turns on VoLTE, VoNR, the LTE+ icon, LTE+ and 5G. The card now says, for your phone and SIM, whether 5G also needs root. With a Sri Lankan SIM it does: for the carrier database patch on every Pixel, and also for the 5G band patch on a Pixel 9 or 10.",
                             tone = ChangelogTone.FEATURE,
                         ),
                         ChangelogItem(

@@ -43,6 +43,8 @@ IMS controls, radio configuration and live network diagnostics for Google Tensor
 | Pixel 9 / 10 on a network the modem's table lists | The carrier's 5G profile | Carrier settings and the original carrier database fix |
 | Pixel 9 / 10 on a network the table does not list (e.g. Sri Lanka) | No 5G bands, so no 5G | Carrier settings, the original fix **and** the 5G band patch |
 
+Both patches need root. **With a Sri Lankan SIM no Pixel gets 5G without root:** Pixel 6, 7 and 8 need the carrier database (`cfg.db`) patch, and Pixel 9 and 10 need both patches. VoLTE and LTE+ still work without root. In other countries root may be needed for 5G.
+
 The 5G band patch is applied automatically only where it was verified on air (Sri Lanka, MCC 413). For other countries it is offered under **Manual patches**.
 
 The optimized release APK is signed with the established public release identity and verified after publication; see the [verification details](docs/release-guide.md#public-apk-verification).
