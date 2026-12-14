@@ -11,8 +11,7 @@ import java.util.concurrent.atomic.AtomicBoolean
  * release will ignore or reject repeated calls. Calling it once here only avoids needless repeats;
  * it does NOT protect the app from that change: the platform reportedly makes the first call itself
  * (PR 30), so this one already counts as a repeat. If a future release rejects it, the failure is
- * logged and the app opens, but hidden calls made in the app process stop working. The way out is to
- * make those calls in the privileged helper instead: docs/plans/2.5-hidden-api.md.
+ * logged and the app opens, but hidden calls made in the app process stop working.
  */
 object HiddenApiAccess {
     private val done = AtomicBoolean(false)

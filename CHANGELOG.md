@@ -6,7 +6,6 @@
 - For other countries the app now says that root may be needed, instead of saying that the settings are enough.
 - The root & 5G guide button is shown to every unrooted user on the Fix 5G card. This corrects the 2.3.1 entry below.
 - The WhatsApp icon on Home and a row in About open the app's WhatsApp channel.
-- Requesting hidden-API access once per process (2.3.1) does not protect the app from a future Android release that rejects repeats, because the platform reportedly makes the first call itself. The code comment is corrected, and the real fix is planned in [docs/plans/2.5-hidden-api.md](docs/plans/2.5-hidden-api.md).
 - See the [release notes](.github/release-notes/v2.4.3.md).
 
 ### 2.4.2 - Built-in access connects reliably
