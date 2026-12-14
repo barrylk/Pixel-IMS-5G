@@ -114,6 +114,12 @@ internal fun HomeDashboard(
                 enabled = ui.busyFix == null,
                 busy = refreshing,
             )
+            GlassIconButton(
+                AppIcons.WhatsApp,
+                "WhatsApp channel",
+                { dev.bluehouse.enablevolte.UpdateManager.open(context, WHATSAPP_CHANNEL_URL) },
+                tint = WhatsAppGreen,
+            )
             GlassIconButton(AppIcons.Info, "About", actions.onAbout)
         }
         SimPicker(

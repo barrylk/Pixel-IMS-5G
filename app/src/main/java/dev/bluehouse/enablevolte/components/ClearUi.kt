@@ -278,6 +278,7 @@ fun GlassIconButton(
     onClick: () -> Unit,
     enabled: Boolean = true,
     busy: Boolean = false,
+    tint: Color = MaterialTheme.colorScheme.onSurface,
 ) {
     val source = remember { MutableInteractionSource() }
     Box(
@@ -291,7 +292,7 @@ fun GlassIconButton(
         if (busy) {
             CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp, color = MaterialTheme.colorScheme.onSurface)
         } else {
-            Icon(icon, contentDescription, Modifier.size(21.dp), tint = MaterialTheme.colorScheme.onSurface)
+            Icon(icon, contentDescription, Modifier.size(21.dp), tint = tint)
         }
     }
 }
