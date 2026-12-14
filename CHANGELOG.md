@@ -1,10 +1,13 @@
 # Changelog
 
-### Unreleased
+### 2.4.3 - Corrected 5G guidance, WhatsApp channel
 
 - **Corrected 5G guidance without root.** Fix 5G told unrooted Pixel 6 to 8 users that root is not needed for 5G. With a Sri Lankan SIM (MCC 413) every Pixel needs root for 5G: Pixel 6, 7 and 8 for the carrier database (`cfg.db`) patch, Pixel 9 and 10 for that patch and the 5G band patch. VoLTE and LTE+ still work without root.
 - For other countries the app now says that root may be needed, instead of saying that the settings are enough.
 - The root & 5G guide button is shown to every unrooted user on the Fix 5G card. This corrects the 2.3.1 entry below.
+- The WhatsApp icon on Home and a row in About open the app's WhatsApp channel.
+- Requesting hidden-API access once per process (2.3.1) does not protect the app from a future Android release that rejects repeats, because the platform reportedly makes the first call itself. The code comment is corrected, and the real fix is planned in [docs/plans/2.5-hidden-api.md](docs/plans/2.5-hidden-api.md).
+- See the [release notes](.github/release-notes/v2.4.3.md).
 
 ### 2.4.2 - Built-in access connects reliably
 
