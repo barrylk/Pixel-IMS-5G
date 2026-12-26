@@ -12,6 +12,32 @@ internal fun livePhysicalRegistry(raw: String): String = raw.lineSequence().filt
     it.trim().startsWith("Phone Id=") || it.trim().startsWith("mPhysicalChannelConfigs=")
 }.joinToString("\n")
 
+/**
+ * [livePhysicalRegistry] for a stream that is still being written: stops at the event history,
+ * which is most of the dump, so a live reading every few seconds stays cheap.
+ */
+internal fun readLivePhysicalRegistry(lines: Sequence<String>): String =
+    lines.takeWhile { !it.trim().startsWith("local logs", ignoreCase = true) }
+        .filter { it.trim().startsWith("Phone Id=") || it.trim().startsWith("mPhysicalChannelConfigs=") }
+        .joinToString("\n")
+
+/** One readable line per carrier, for the physical-channel page without root. */
+internal fun describeLivePhysicalChannels(raw: String): String {
+    val lines = (0..2).flatMap { phone -> parseLivePhysicalChannels(raw, phone) }.map {
+        listOfNotNull(
+            "SIM slot ${it.phoneId + 1}",
+            if (it.status == 1) "PrimaryServing" else "SecondaryServing",
+            it.rat,
+            it.band?.let { band -> (if (it.rat == "NR") "n" else "B") + band },
+            it.pci?.let { pci -> "PCI $pci" },
+            it.channel?.let { channel -> "DL channel $channel" },
+            it.bandwidthKhz?.let { width -> "DL ${width / 1000} MHz" },
+            it.uplinkBandwidthKhz?.let { width -> "UL ${width / 1000} MHz" },
+        ).joinToString(", ")
+    }
+    return lines.joinToString("\n").ifBlank { "No active channel was reported. The radio may be idle: start a download and refresh." }
+}
+
 fun parseLivePhysicalChannels(raw: String, phoneId: Int): List<LivePhysicalChannel> {
     var currentPhone = -1
     return buildList {

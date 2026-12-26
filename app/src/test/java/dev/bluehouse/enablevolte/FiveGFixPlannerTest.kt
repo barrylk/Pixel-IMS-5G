@@ -85,6 +85,18 @@ class FiveGFixPlannerTest {
     }
 
     @Test
+    fun bothPatchesAreOfferedOnEveryPixelThatCanTakeOne() {
+        // Pixel 6 to 8: no band table, the carrier database is the part that changes something.
+        assertTrue(FiveGFixPlanner.canInstallBoth(carrier(), capability(tablePresent = false), "41302"))
+        assertFalse(FiveGFixPlanner.canInstallBandPatch(capability(tablePresent = false), "41302"))
+        // Pixel 9 and 10 take the band patch even when the carrier part is already there.
+        assertTrue(FiveGFixPlanner.canInstallBandPatch(capability(), "41302"))
+        // Neither without root or without a SIM network.
+        assertFalse(FiveGFixPlanner.canInstallBoth(null, CapabilityPatchStatus.unavailable("Root mode is required."), "41302"))
+        assertFalse(FiveGFixPlanner.canInstallBandPatch(capability(), null))
+    }
+
+    @Test
     fun withoutRootNothingIsClaimed() {
         val plan = FiveGFixPlanner.plan(CapabilityPatchStatus.unavailable("Root mode is required."), null, "41302")
         assertEquals(BandReport.UNKNOWN, plan.report)

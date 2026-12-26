@@ -1,11 +1,8 @@
 package dev.bluehouse.enablevolte.pages
 
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
-import androidx.compose.runtime.getValue
-import dev.bluehouse.enablevolte.components.VoteCard
-import dev.bluehouse.enablevolte.CommunityVote
+import dev.bluehouse.enablevolte.Festivity
+import dev.bluehouse.enablevolte.LiveStatus
+import dev.bluehouse.enablevolte.components.FestiveCard
 import androidx.compose.foundation.layout.fillMaxWidth
 import dev.bluehouse.enablevolte.components.PrimaryPillButton
 import dev.bluehouse.enablevolte.ShizukuIssue
@@ -77,11 +74,10 @@ internal fun HomeDashboard(
     onFix: (ReadinessCheck) -> Unit,
     patchContent: (@Composable () -> Unit)? = null,
     fixContent: (@Composable () -> Unit)? = null,
+    live: LiveStatus? = null,
 ) {
     val actions = LocalAppActions.current
     val context = androidx.compose.ui.platform.LocalContext.current
-    // Read once, so the thank-you stays visible after voting until Home is opened again.
-    var showVote by remember { mutableStateOf(CommunityVote.showOnHome(context)) }
     val selected = sims.firstOrNull { it.id == selectedId }
     val setupChecks = ui.checks.filterNot { it.id == "endc" || it.id == "ims_reg" }
     val refreshing = ui.loading || ui.refreshing
@@ -127,6 +123,8 @@ internal fun HomeDashboard(
             selectedId = selectedId,
             onSelect = onSelectSim,
         )
+        Festivity.current?.let { FestiveCard(it) }
+        if (selected != null && live != null) LiveCard(live, onClick = { onNavigate("network") })
         HeroCard(
             title = headline,
             eyebrow = listOfNotNull(selected?.name, "$accessMode access").joinToString(" · "),
@@ -170,15 +168,20 @@ internal fun HomeDashboard(
                 Modifier.weight(1f),
             )
             HomeTile(
-                "Calling support",
+                "Calling",
                 when {
+                    live?.calling != null -> live.calling.label
                     ui.loading -> "Checking"
                     ims?.status == CheckStatus.PASS -> "IMS supported"
                     ims?.status == CheckStatus.FAIL -> "Not supported"
                     else -> "Not reported"
                 },
-                "Registration is in Network",
-                if (ims?.status == CheckStatus.PASS) StatusTone.SUCCESS else StatusTone.NEUTRAL,
+                if (live?.calling != null) "Calling registration, live" else "Live registration appears here",
+                when {
+                    live?.calling != null -> if (live.calling.volte || live.calling.voWifi) StatusTone.SUCCESS else StatusTone.WARNING
+                    ims?.status == CheckStatus.PASS -> StatusTone.SUCCESS
+                    else -> StatusTone.NEUTRAL
+                },
                 Modifier.weight(1f),
             )
         }
@@ -214,6 +217,7 @@ internal fun HomeDashboard(
                 Modifier.weight(1f),
             )
         }
+        PrimaryPillButton("Donate · Buy Me A Coffee!", { onNavigate("coffee") }, Modifier.fillMaxWidth())
         ui.note?.let { note ->
             NoteBox(note, StatusTone.ACCENT)
             TonalPillButton("Dismiss", onDismissNote, small = true)
@@ -245,13 +249,6 @@ internal fun HomeDashboard(
             }
         }
 
-        if (showVote) {
-            VoteCard(onNotNow = {
-                CommunityVote.hideOnHome(context)
-                showVote = false
-            })
-        }
-
         GroupCard(Modifier.padding(top = 2.dp)) {
             ListRow(
                 "Controls",
@@ -274,13 +271,6 @@ internal fun HomeDashboard(
                 subtitle = "Attach trace, physical channels, carrier settings",
                 onClick = { onNavigate("network/diagnostics") },
                 leading = { IconTile(AppIcons.Insights, IosColors.indigo) },
-            ) { Chevron() }
-            IconRowDivider()
-            ListRow(
-                "Fund this project",
-                subtitle = "Support new fixes and devices · Special thanks",
-                onClick = actions.onAbout,
-                leading = { IconTile(AppIcons.Favorite, IosColors.pink) },
             ) { Chevron() }
             IconRowDivider()
             ListRow(
@@ -313,6 +303,23 @@ internal fun HomeDashboard(
             modifier = Modifier.clickable(onClick = actions.onCycleAppearance).padding(horizontal = 6.dp, vertical = 4.dp),
         )
         PageEnd()
+    }
+}
+
+/** The SIM's connection as it is now. */
+@Composable
+private fun LiveCard(live: LiveStatus, onClick: () -> Unit) {
+    GroupCard {
+        ListRow(
+            "${live.network} · ${live.technology}",
+            subtitle = listOfNotNull(
+                live.level?.let { "Signal $it/4" },
+                live.dbm?.let { "$it dBm" },
+                live.calling?.label?.let { if (live.calling.volte || live.calling.voWifi) it else "No VoLTE" },
+            ).joinToString(" · "),
+            onClick = onClick,
+            leading = { IconTile(AppIcons.Signal, IosColors.green) },
+        ) { StatusPill("LIVE", StatusTone.SUCCESS, live = true) }
     }
 }
 

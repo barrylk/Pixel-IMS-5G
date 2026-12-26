@@ -21,6 +21,42 @@ data class InstalledChangelog(
 object ReleaseChangelogCatalog {
     fun forVersion(version: String): InstalledChangelog? =
         when (version.removePrefix("v")) {
+            "2.4.4" ->
+                InstalledChangelog(
+                    version = "2.4.4",
+                    items = listOf(
+                        ChangelogItem(
+                            title = "The VoLTE icon stays",
+                            detail = "The VoLTE and VoWiFi icons stay in the status bar after you swipe the app away. They now work without root too, with a small ongoing notification. The app asks once for unrestricted battery use.",
+                            tone = ChangelogTone.FEATURE,
+                        ),
+                        ChangelogItem(
+                            title = "Stronger Fix 5G, with Wi-Fi calling",
+                            detail = "Fix 5G now also turns on Wi-Fi calling, allows LTE and 5G if one of them was off, and lets the modem add 5G next to LTE. Wi-Fi calling connects only if your carrier offers it.",
+                            tone = ChangelogTone.FEATURE,
+                        ),
+                        ChangelogItem(
+                            title = "Both patches on every Tensor Pixel",
+                            detail = "Install both patches works from Pixel 6 to Pixel 10. The app adds what your phone uses and says when a part is not needed. It also tells you when a patch was made for an older system version. Root is still needed.",
+                            tone = ChangelogTone.FEATURE,
+                        ),
+                        ChangelogItem(
+                            title = "Live network, repaired",
+                            detail = "Home shows your connection live. The Network page updates faster, no longer shows old values as live, and reads the carriers in use without root where Android allows it.",
+                            tone = ChangelogTone.FIX,
+                        ),
+                        ChangelogItem(
+                            title = "Buy Me A Coffee!",
+                            detail = "A new tab with the bank account, one-tap copy and the LankaQR code. The vote is gone.",
+                            tone = ChangelogTone.FEATURE,
+                        ),
+                        ChangelogItem(
+                            title = "Merry Christmas and Happy New Year 2027",
+                            detail = "A festive look until 7 January. You can switch it off in About.",
+                            tone = ChangelogTone.FEATURE,
+                        ),
+                    ),
+                )
             "2.4.3" ->
                 InstalledChangelog(
                     version = "2.4.3",

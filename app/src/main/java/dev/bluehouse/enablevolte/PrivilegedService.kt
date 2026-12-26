@@ -52,7 +52,7 @@ class PrivilegedService : RootService() {
         override fun getSystemService(name: String): IBinder? {
             if (name !in ALLOWED_SERVICES) return null
             return forwardedServices.getOrPut(name) {
-                ForwardingBinder(ServiceManager.getService(name) ?: error("Service $name is unavailable"))
+                ForwardingBinder(name)
             }
         }
 
@@ -304,13 +304,10 @@ class PrivilegedService : RootService() {
     }
 
     override fun onBind(intent: Intent): IBinder {
-        runCatching {
-            HiddenApiBypass.addHiddenApiExemptions(
-                "Landroid/telephony/",
-                "Landroid/telephony/ims/",
-                "Landroid/os/TelephonyServiceManager",
-            )
-        }.onFailure { Log.w(TAG, "Hidden API exemptions were refused on this Android build", it) }
+        HiddenApiAccess.ensure()
+        // The process also ends when the app is updated or uninstalled. The icons would outlive it
+        // and point at a package that is gone; after an update the app puts them back.
+        runCatching { Runtime.getRuntime().addShutdownHook(Thread { if (iconMonitor != null) clearImsStatusBarIcons() }) }
         runCatching { bootstrapTelephonyFramework() }
             .onFailure { Log.w(TAG, "Unable to bootstrap the root telephony framework", it) }
         // RootService runs in a fresh app_process where the telephony framework registerers are
@@ -329,91 +326,43 @@ class PrivilegedService : RootService() {
         super.onDestroy()
     }
 
+    private val statusIcons by lazy {
+        ImsStatusIcons(packageName) {
+            IStatusBarService.Stub.asInterface(
+                ServiceManager.getService(Context.STATUS_BAR_SERVICE) ?: error("Status-bar service is unavailable"),
+            )
+        }
+    }
+
+    /** Never throws: an exception would silently end the schedule, and with it the icons. */
     private fun updateImsStatusBarIcons() {
-        val subscriptions = monitoredSubscriptionIds
-        if (subscriptions.isEmpty()) {
-            clearImsStatusBarIcons()
-            return
-        }
-        val phone = ITelephony.Stub.asInterface(
-            ServiceManager.getService(Context.TELEPHONY_SERVICE)
-                ?: error("Telephony service is unavailable"),
-        )
-        var volteActive = false
-        var vowifiActive = false
-        subscriptions.forEach { subscriptionId ->
-            val registered = runCatching { phone.isImsRegistered(subscriptionId) }.getOrDefault(false)
-            if (!registered) return@forEach
-            val technology = runCatching {
-                phone.getImsRegTechnologyForMmTel(subscriptionId)
-            }.getOrDefault(-1)
-            when (technology) {
-                IMS_REGISTRATION_TECH_LTE,
-                IMS_REGISTRATION_TECH_NR,
-                -> volteActive = true
-                IMS_REGISTRATION_TECH_IWLAN -> vowifiActive = true
-            }
-        }
-        Log.d(TAG, "IMS status-bar state VoLTE=$volteActive VoWiFi=$vowifiActive")
-        val statusBar = statusBarService()
-        updateStatusBarIcon(
-            statusBar = statusBar,
-            slot = STATUS_SLOT_VOLTE,
-            visible = volteActive,
-            drawable = R.drawable.ic_status_volte,
-            description = "VoLTE active",
-        )
-        updateStatusBarIcon(
-            statusBar = statusBar,
-            slot = STATUS_SLOT_VOWIFI,
-            visible = vowifiActive,
-            drawable = R.drawable.ic_status_vowifi,
-            description = "VoWiFi active",
-        )
+        runCatching {
+            val state = ImsRegistrationReader.read(monitoredSubscriptionIds) ?: return
+            statusIcons.show(state)
+        }.onFailure { Log.w(TAG, "Unable to update the IMS status-bar icons", it) }
     }
 
     private fun clearImsStatusBarIcons() {
-        runCatching {
-            statusBarService().apply {
-                setIconVisibility(STATUS_SLOT_VOLTE, false)
-                setIconVisibility(STATUS_SLOT_VOWIFI, false)
-                removeIcon(STATUS_SLOT_VOLTE)
-                removeIcon(STATUS_SLOT_VOWIFI)
-            }
-        }.onFailure { Log.w(TAG, "Unable to remove IMS status-bar icons", it) }
-    }
-
-    private fun statusBarService(): IStatusBarService =
-        IStatusBarService.Stub.asInterface(
-            ServiceManager.getService(Context.STATUS_BAR_SERVICE)
-                ?: error("Status-bar service is unavailable"),
-        )
-
-    private fun updateStatusBarIcon(
-        statusBar: IStatusBarService,
-        slot: String,
-        visible: Boolean,
-        drawable: Int,
-        description: String,
-    ) {
-        if (visible) {
-            statusBar.setIcon(slot, packageName, drawable, 0, description)
-            statusBar.setIconVisibility(slot, true)
-        } else {
-            statusBar.setIconVisibility(slot, false)
-            statusBar.removeIcon(slot)
-        }
+        runCatching { statusIcons.clear() }.onFailure { Log.w(TAG, "Unable to remove IMS status-bar icons", it) }
     }
 
     private class ForwardingBinder(
-        private val target: IBinder,
+        private val name: String,
     ) : Binder() {
+        @Volatile
+        private var target: IBinder = lookUp()
+
+        private fun lookUp() = ServiceManager.getService(name) ?: error("Service $name is unavailable")
+
+        /** This service outlives the phone process, which restarts now and then with a new binder. */
+        private fun current(): IBinder = target.takeIf { it.isBinderAlive } ?: lookUp().also { target = it }
+
         override fun onTransact(code: Int, data: Parcel, reply: Parcel?, flags: Int): Boolean =
             withClearedBinderIdentity(
                 clearIdentity = Binder::clearCallingIdentity,
                 restoreIdentity = Binder::restoreCallingIdentity,
             ) {
-                target.transact(code, data, reply, flags)
+                current().transact(code, data, reply, flags)
             }
     }
 
@@ -424,11 +373,6 @@ class PrivilegedService : RootService() {
         private const val WIFI_MODE_WIFI_PREFERRED = 2
         private const val VOWIFI_SNAPSHOT_DIR = "/data/local/tmp/pixelims5g"
         private const val STATUS_ICON_POLL_SECONDS = 3L
-        private const val STATUS_SLOT_VOLTE = "pixelims_volte"
-        private const val STATUS_SLOT_VOWIFI = "pixelims_vowifi"
-        private const val IMS_REGISTRATION_TECH_LTE = 0
-        private const val IMS_REGISTRATION_TECH_IWLAN = 1
-        private const val IMS_REGISTRATION_TECH_NR = 3
 
         @SuppressLint("BlockedPrivateApi")
         private fun bootstrapTelephonyFramework() {
@@ -1021,6 +965,7 @@ class PrivilegedService : RootService() {
             )
             File(pendingModule, ".pending_reboot").writeText("")
             File(pendingModule, "source.sha256").writeText("$sourceSha\n")
+            File(pendingModule, FIRMWARE_FILE).writeText("${Build.FINGERPRINT}\n")
             File(pendingModule, "patched.sha256").writeText("$patchedSha\n")
             if (singleFileMount) {
                 // This module owns only a file bind; never expose a system/ tree to a
@@ -1159,6 +1104,7 @@ class PrivilegedService : RootService() {
                 liveEntries == null -> "The capability table could not be read."
                 removalPending -> "Removal is scheduled. Reboot to restore the stock capability table."
                 pendingReboot -> "Capability patch installed. Reboot so the modem reads it."
+                active && madeForOtherFirmware(module) -> "The 5G band capability patch is mounted. $OTHER_FIRMWARE_NOTE"
                 active -> "The 5G band capability patch is mounted."
                 installed -> "The capability patch is installed but not mounted. Boot result: " +
                     File(module, "bind.status").readSmallText().ifBlank { "none" } + "."
@@ -1222,6 +1168,7 @@ class PrivilegedService : RootService() {
             File(pending, "service.sh").writeText("#!/system/bin/sh\nrm -f $CAPABILITY_MODULE_DIR/.pending_reboot\n")
             File(pending, ".pending_reboot").writeText("")
             File(pending, "source.sha256").writeText("${stock.sha256()}\n")
+            File(pending, FIRMWARE_FILE).writeText("${Build.FINGERPRINT}\n")
             File(pending, "patched.sha256").writeText("${patched.sha256()}\n")
             File(pending, "mccs").writeText(mccs.joinToString(",") + "\n")
             File(pending, "stock.binarypb").writeBytes(stock)
@@ -1396,6 +1343,8 @@ class PrivilegedService : RootService() {
                         "(temporary root). The modem read the stock database at boot, so toggle airplane mode " +
                         "or reinsert the SIM before judging the result. Temporary root must be applied again " +
                         "after every reboot."
+                database.isFile && active && madeForOtherFirmware(module) ->
+                    "The patched regional carrier database is mounted. $OTHER_FIRMWARE_NOTE"
                 database.isFile && active ->
                     "The patched regional carrier database is mounted."
                 database.isFile && method == "single-file-bind" ->
@@ -1461,6 +1410,18 @@ class PrivilegedService : RootService() {
                 }.onFailure { appendLine("Unavailable: ${it.javaClass.simpleName}") }
             }
         }
+
+        /**
+         * A module keeps the file it was built from. After a system update the phone would run the
+         * new firmware with the old firmware's carrier data, which can cost it calling or 5G.
+         * Patches installed before 2.4.4 did not record this, so they are not judged.
+         */
+        private fun madeForOtherFirmware(module: File): Boolean =
+            File(module, FIRMWARE_FILE).readSmallText().let { it.isNotBlank() && it != Build.FINGERPRINT }
+
+        private const val FIRMWARE_FILE = "firmware"
+        private const val OTHER_FIRMWARE_NOTE =
+            "It was made for the system version before your last update. Remove it, reboot, and install it again so it matches this version."
 
         private fun findExecutable(paths: List<String>): String? =
             paths.firstOrNull { File(it).canExecute() }

@@ -167,6 +167,20 @@ object FiveGFixPlanner {
             "These settings may not be enough for 5G. Checking the modem and installing its patches needs root."
     }
 
+    /**
+     * Whether "Install both patches" has anything to do. Every supported Tensor Pixel qualifies:
+     * the carrier database patch exists for all of them, and the 5G band patch is added where the
+     * modem uses a band table (Pixel 9 and 10).
+     */
+    fun canInstallBoth(carrier: RegionalModemPatchStatus?, capability: CapabilityPatchStatus?, plmn: String?): Boolean {
+        val carrierPossible = carrier != null &&
+            (ReadinessRules.canInstallPatch(carrier) || ReadinessRules.canRevalidatePatch(carrier))
+        return carrierPossible || canInstallBandPatch(capability, plmn)
+    }
+
+    fun canInstallBandPatch(capability: CapabilityPatchStatus?, plmn: String?): Boolean =
+        !plmn.isNullOrBlank() && capability?.tablePresent == true && capability.targetProfileAvailable && capability.managerAvailable
+
     fun reportFor(status: CapabilityPatchStatus?, plmn: String?): BandReport {
         if (status == null || !status.checked || plmn.isNullOrBlank()) return BandReport.UNKNOWN
         if (!status.tablePresent) return BandReport.OWN_REPORT

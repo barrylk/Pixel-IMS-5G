@@ -24,7 +24,13 @@ internal object CarrierConfigPersistence {
         val carrierModer = CarrierModer(context)
         return carrierModer.subscriptions
             .filter { RootCarrierConfigStore(context).hasProfile(it.subscriptionId) }
-            .all { SubscriptionModer(context, it.subscriptionId).reapplyPersistedCarrierConfig() }
+            // Every SIM gets its turn: one that refuses must not cost the other its settings.
+            .map { sim ->
+                runCatching { SubscriptionModer(context, sim.subscriptionId).reapplyPersistedCarrierConfig() }
+                    .onFailure { android.util.Log.w("CarrierConfigPersistence", "Reapply failed for one SIM", it) }
+                    .getOrDefault(false)
+            }
+            .all { it }
     }
 
     /** Unlike checkShizukuPermission, never raises a permission prompt from the background. */
@@ -66,18 +72,27 @@ class RootCarrierConfigPersistenceWorker(
         PrivilegeManager.activate(applicationContext, PrivilegeMode.ROOT)
 
         val completed = CountDownLatch(1)
+        val connected = AtomicBoolean(false)
         val applied = AtomicBoolean(false)
         PrivilegeManager.connectRoot(applicationContext, reapplyPersistedConfig = false) { ready, _ ->
-            if (ready) applied.set(RootCarrierConfigPersistence.reapplyAll(applicationContext))
+            connected.set(ready)
             completed.countDown()
         }
-        if (!completed.await(25, TimeUnit.SECONDS)) return Result.retry()
+        if (!completed.await(60, TimeUnit.SECONDS)) return Result.retry()
+        if (connected.get()) {
+            // Not in the callback: that runs on the main thread.
+            applied.set(RootCarrierConfigPersistence.reapplyAll(applicationContext))
+            ImsStatusBarController.apply(applicationContext)
+        }
         return if (applied.get()) Result.success() else if (runAttemptCount < 2) Result.retry() else Result.failure()
     }
 }
 
 class RootCarrierConfigBootReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
+        NewYearGreeting.update(context)
+        // Android lets a restart or an update start this service; a worker later on may not.
+        if (ImsStatusBarController.isShellEnabled(context)) ImsStatusService.start(context.applicationContext)
         val delay = if (intent.action == Intent.ACTION_MY_PACKAGE_REPLACED) 3L else 20L
         RootCarrierConfigPersistence.schedule(context.applicationContext, delay)
         ShizukuBootReapply.schedule(context.applicationContext, delay)

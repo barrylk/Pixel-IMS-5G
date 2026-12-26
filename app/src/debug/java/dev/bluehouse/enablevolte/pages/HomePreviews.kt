@@ -48,6 +48,7 @@ private fun homeFixture(): SetupState = SetupState(
                     sims = if (noSim) emptyList() else listOf(HomeSim(1, "Dialog", 1), HomeSim(2, "SLTMobitel", 2)),
                     selectedId = if (noSim) null else 1, ui = state, accessMode = "Root",
                     onSelectSim = {}, onRefresh = {}, onNavigate = {}, onDismissNote = {}, onFix = {},
+                    live = if (noSim) null else LiveStatus("Dialog", "LTE+", ImsRegistration(volte = true, voWifi = false), -95, 3, 0),
                 )
             }
         }

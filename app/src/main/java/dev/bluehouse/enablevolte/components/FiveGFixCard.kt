@@ -79,7 +79,7 @@ internal fun FiveGFixContent(
         eyebrow = "Fix 5G" + if (network.isNotBlank()) " · $network" else "",
         body = when {
             ui.loading -> "Reading the modem's capability table for this SIM."
-            !ui.rootMode -> "Fix 5G turns on VoLTE, VoNR, the LTE+ icon, LTE+ and the Android 5G settings for this SIM. " +
+            !ui.rootMode -> "Fix 5G turns on VoLTE, Wi-Fi calling, VoNR, the LTE+ icon, LTE+ and the Android 5G settings for this SIM. " +
                 FiveGFixPlanner.shizukuMessage(shizukuNote)
             else -> plan?.explanation
         },
@@ -119,7 +119,7 @@ internal fun FiveGFixContent(
     GroupCard {
         ListRow(
             "Carrier settings",
-            subtitle = "VoLTE, VoNR, LTE+ icon, LTE+ and 5G NSA + SA for this SIM. Works with or without root.",
+            subtitle = "VoLTE, Wi-Fi calling, VoNR, LTE+ icon, LTE+ and 5G NSA + SA for this SIM. Works with or without root.",
             leading = { IconTile(AppIcons.SettingsSuggest, IosColors.blue) },
         ) { StatusPill("Always", StatusTone.ACCENT) }
         IconRowDivider()
@@ -143,7 +143,8 @@ internal fun FiveGFixContent(
         val capability = ui.capability
         ListRow(
             "5G band patch",
-            subtitle = "New for Pixel 9 and 10: lists your country under a 5G capability profile so the modem tells the tower its 5G bands.",
+            subtitle = "Lists your country under a 5G capability profile so the modem tells the tower its 5G bands. " +
+                "Pixel 9 and 10 need it; Pixel 6 to 8 report their bands without it.",
             leading = { IconTile(AppIcons.Memory, IosColors.green) },
         ) {
             when {
@@ -159,7 +160,7 @@ internal fun FiveGFixContent(
         IconRowDivider()
         ListRow(
             if (showManual) "Hide manual patches" else "Manual patches",
-            subtitle = "Install one patch, both, or remove them",
+            subtitle = "Install both patches, one of them, or remove them",
             leading = { IconTile(AppIcons.Bolt, IosColors.orange) },
             onClick = { showManual = !showManual },
         ) {
@@ -177,15 +178,25 @@ private fun ManualPatches(ui: FiveGFixUiState, onRequest: (FiveGFixAction) -> Un
     val busy = ui.busy != null || !ui.rootMode
     val carrier = ui.carrier
     val capability = ui.capability
-    val capabilityPossible = capability?.tablePresent == true && capability.targetProfileAvailable && capability.managerAvailable
+    val capabilityPossible = FiveGFixPlanner.canInstallBandPatch(capability, ui.plmn)
     ContentCard {
         if (!ui.rootMode) {
             NoteBox("Manual patches need root (Magisk, KernelSU or APatch).", StatusTone.NEUTRAL)
         }
         if (capability?.checked == true && !capability.tablePresent) {
-            NoteBox("This phone has no capability table, so the 5G band patch does not apply. The carrier database fix is the one to use.", StatusTone.NEUTRAL)
+            NoteBox(
+                "Install both works here too. This phone's modem reports its own 5G bands, so the carrier database fix is the part that " +
+                    "changes something and the 5G band patch is skipped.",
+                StatusTone.NEUTRAL,
+            )
         }
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            PrimaryPillButton(
+                "Install both patches",
+                { onRequest(FiveGFixAction.BOTH_PATCHES) },
+                Modifier.fillMaxWidth(),
+                enabled = !busy && FiveGFixPlanner.canInstallBoth(carrier, capability, ui.plmn),
+            )
             TonalPillButton(
                 "Install carrier database fix only",
                 { onRequest(FiveGFixAction.CARRIER_PATCH) },
@@ -196,13 +207,7 @@ private fun ManualPatches(ui: FiveGFixUiState, onRequest: (FiveGFixAction) -> Un
                 "Install 5G band patch only",
                 { onRequest(FiveGFixAction.CAPABILITY_PATCH) },
                 Modifier.fillMaxWidth(),
-                enabled = !busy && capabilityPossible && ui.plmn != null,
-            )
-            TonalPillButton(
-                "Install both patches",
-                { onRequest(FiveGFixAction.BOTH_PATCHES) },
-                Modifier.fillMaxWidth(),
-                enabled = !busy && capabilityPossible && ui.plmn != null,
+                enabled = !busy && capabilityPossible,
             )
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 TonalPillButton(
@@ -254,7 +259,10 @@ private fun confirmText(action: FiveGFixAction, ui: FiveGFixUiState): String {
     val country = ui.plmn?.take(3) ?: "this SIM's country"
     return when (action) {
         FiveGFixAction.AUTO -> buildString {
-            append("This turns on VoLTE, VoNR, the LTE+ icon, LTE+ and 5G NSA + SA for this SIM. Undo in Controls restores the previous settings.")
+            append(
+                "This turns on VoLTE, Wi-Fi calling, VoNR, the LTE+ icon, LTE+ and 5G NSA + SA for this SIM, and allows LTE and 5G if one " +
+                    "of them was off. Undo in Controls restores the previous network settings.",
+            )
             if (ui.rootMode && plan != null) {
                 if (plan.needsCarrierPatch) append("\n\nIt also installs the original carrier database fix.")
                 if (plan.needsCapabilityPatch) append("\n\nThis phone hides its 5G bands, so it also installs the 5G band patch for MCC $country.")
@@ -267,8 +275,12 @@ private fun confirmText(action: FiveGFixAction, ui: FiveGFixUiState): String {
             "Installs the original systemless cfg.db fix. Reboot afterwards. You can remove it here."
         FiveGFixAction.CAPABILITY_PATCH ->
             "Adds MCC $country to the modem's 5G capability profile with a systemless module. Verified on the Pixel 10 Pro XL in Sri Lanka; elsewhere it is a test. Reboot afterwards. You can remove it here."
-        FiveGFixAction.BOTH_PATCHES ->
+        FiveGFixAction.BOTH_PATCHES -> if (ui.capability?.checked == true && !ui.capability.tablePresent) {
+            "Installs the carrier database fix. This phone's modem reports its own 5G bands, so there is no 5G band patch to add. " +
+                "Reboot afterwards. You can remove it here."
+        } else {
             "Installs the original carrier database fix and the 5G band patch for MCC $country. Reboot afterwards. You can remove them here."
+        }
         FiveGFixAction.REMOVE_CARRIER_PATCH -> "The stock carrier database returns after the next reboot."
         FiveGFixAction.REMOVE_CAPABILITY_PATCH -> "The stock capability table returns after the next reboot."
         FiveGFixAction.REBOOT -> "The phone restarts now so the modem loads the patches. Save anything open first."

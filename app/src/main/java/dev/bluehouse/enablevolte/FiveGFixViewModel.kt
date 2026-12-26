@@ -134,6 +134,16 @@ class FiveGFixViewModel(
                 lines += "5G band patch: no SIM network to add."
                 return
             }
+            val current = PrivilegeManager.getCapabilityPatchStatus(sims)
+            if (current.checked && !current.tablePresent) {
+                lines += "5G band patch: this phone has no band table, so there is nothing to install. " +
+                    "Its modem already tells the tower its 5G bands; the carrier database fix is the one it needs."
+                return
+            }
+            if (FiveGFixPlanner.reportFor(current, plmn) == BandReport.CARRIER_PROFILE) {
+                lines += "5G band patch: your network is already in this phone's band table."
+                return
+            }
             val result = PrivilegeManager.installCapabilityPatch(listOf(mcc), sims)
             lines += "5G band patch: ${result.message}"
             if (result.installed && result.rebootRequired) markReboot()
@@ -148,8 +158,15 @@ class FiveGFixViewModel(
                     "Calling: your network has not registered this SIM yet. Restart the phone once. If it still does not register, " +
                         "ask your carrier whether VoLTE is active on your SIM and plan."
                 }
+                lines += "Wi-Fi calling (VoWiFi): " + if (result.wifiCalling) {
+                    "on. It connects only if your carrier offers it on your plan"
+                } else {
+                    "could not be confirmed"
+                }
                 result.vonr?.let { lines += "VoNR: ${onOff(it)}" }
                 lines += "5G (NSA + SA): ${onOff(result.nrModes)}"
+                result.nrAllowed?.let { lines += "LTE and 5G allowed on this SIM: ${if (it) "yes" else "the phone refused the change"}" }
+                result.endc?.let { lines += "5G next to LTE (EN-DC): ${onOff(it)}" }
                 lines += "LTE+ icon: ${onOff(result.ltePlusIcon)}"
                 lines += "LTE+ carrier aggregation: " + when (result.lteCa) {
                     true -> "on"

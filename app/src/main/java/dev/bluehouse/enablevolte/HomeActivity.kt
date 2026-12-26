@@ -83,6 +83,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -110,6 +111,7 @@ import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.rememberHazeState
 import dev.bluehouse.enablevolte.pages.About
 import dev.bluehouse.enablevolte.pages.Bands
+import dev.bluehouse.enablevolte.pages.CoffeePage
 import dev.bluehouse.enablevolte.pages.Config
 import dev.bluehouse.enablevolte.pages.ControlsHub
 import dev.bluehouse.enablevolte.pages.DumpedConfig
@@ -146,6 +148,7 @@ class HomeActivity : ComponentActivity() {
     private val notificationPermissionLauncher =
         registerForActivityResult(ActivityResultContracts.RequestPermission()) {
             UpdateNotificationScheduler.initialize(this)
+            NewYearGreeting.update(this)
         }
     private val unknownSourcesLauncher =
         registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {
@@ -157,11 +160,12 @@ class HomeActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
 
         HiddenApiAccess.ensure()
+        Festivity.refresh(this)
         enableEdgeToEdge()
 
         setContent {
             var themeMode by remember { mutableStateOf(ThemeMode.load(this@HomeActivity)) }
-            EnableVoLTETheme(themeMode = themeMode) {
+            EnableVoLTETheme(themeMode = themeMode, festival = Festivity.current?.festival) {
                 AppBackdrop {
                     PixelIMSApp(
                         themeMode = themeMode,
@@ -187,6 +191,13 @@ class HomeActivity : ComponentActivity() {
     override fun onStart() {
         super.onStart()
         BuiltInAccess.appOnScreen = true
+        Festivity.refresh(this)
+    }
+
+    override fun onResume() {
+        super.onResume()
+        // Also after Android's battery question, which decides whether the alarm may be exact.
+        NewYearGreeting.update(this)
     }
 
     override fun onStop() {
@@ -273,7 +284,7 @@ fun PixelIMSApp(
 ) {
     val context = LocalContext.current
     val navController = rememberNavController()
-    val carrierModer = CarrierModer(context)
+    val carrierModer = remember { CarrierModer(context.applicationContext) }
     val currentBackStackEntry by navController.currentBackStackEntryAsState()
 
     var subscriptions by rememberSaveable { mutableStateOf(listOf<SubscriptionInfo>()) }
@@ -290,6 +301,7 @@ fun PixelIMSApp(
     var rootGranted by remember { mutableStateOf(PrivilegeManager.isRootReady()) }
     val osDistribution = remember { OsDistributionDetector.detect(context) }
     var showShizukuRegionalWarning by rememberSaveable { mutableStateOf(false) }
+    var askBackground by remember { mutableStateOf(BatteryAccess.shouldAsk(context)) }
     var whatsNew by remember { mutableStateOf(UpdateManager.changelogToShow(context)) }
     val scope = rememberCoroutineScope()
 
@@ -312,6 +324,15 @@ fun PixelIMSApp(
         }
     }
 
+    // The first read goes through the helper or the root service, which can take a moment.
+    fun loadSims(failed: (Throwable) -> Unit) {
+        scope.launch {
+            runCatching { withContext(Dispatchers.IO) { carrierModer.subscriptions } }
+                .onSuccess { subscriptions = it }
+                .onFailure(failed)
+        }
+    }
+
     // [askShizuku] is false where the user did not just do something, so a denied prompt is not shown again.
     fun loadApplication(askShizuku: Boolean = true) {
         val mode = PrivilegeManager.selectedMode(context) ?: return
@@ -324,20 +345,14 @@ fun PixelIMSApp(
                     privilegeConnecting = false
                     privilegeError = error
                     rootGranted = ready && PrivilegeManager.isRootReady()
-                    if (ready) {
-                        runCatching {
-                            subscriptions = carrierModer.subscriptions
-                        }.onFailure { privilegeError = it.message ?: "Unable to read telephony services as root" }
-                    }
+                    if (ready) loadSims { privilegeError = it.message ?: "Unable to read telephony services as root" }
                 }
             }
             return
         }
         if (mode == PrivilegeMode.ROOT) {
             rootGranted = true
-            runCatching {
-                subscriptions = carrierModer.subscriptions
-            }.onFailure { privilegeError = it.message ?: "Unable to read telephony services as root" }
+            loadSims { privilegeError = it.message ?: "Unable to read telephony services as root" }
             return
         }
         rootGranted = false
@@ -347,8 +362,7 @@ fun PixelIMSApp(
         // Its binder arrives through the listener below.
         if (builtIn && problem != null) scope.launch(Dispatchers.IO) { BuiltInAccess.ensureRunning(context.applicationContext) }
         when (problem?.issue) {
-            null -> runCatching { subscriptions = carrierModer.subscriptions }
-                .onFailure { Log.w("HomeActivity", "Shizuku is allowed but the SIMs could not be read", it) }
+            null -> loadSims { Log.w("HomeActivity", "Shizuku is allowed but the SIMs could not be read", it) }
             // The answer arrives through the permission listener below.
             ShizukuIssue.NOT_ALLOWED -> if (askShizuku) {
                 runCatching { Shizuku.requestPermission(0) }
@@ -414,7 +428,7 @@ fun PixelIMSApp(
             loadApplication(askShizuku = false)
         }
     }
-    LaunchedEffect(subscriptions, selectedPrivilegeMode) {
+    LaunchedEffect(subscriptions, selectedPrivilegeMode, rootGranted) {
         // Root does this when its service connects; Shizuku has no such moment, so it happens here.
         if (subscriptions.isNotEmpty() && selectedPrivilegeMode == PrivilegeMode.SHIZUKU.name) {
             withContext(Dispatchers.IO) {
@@ -422,15 +436,8 @@ fun PixelIMSApp(
                     .onFailure { Log.w("HomeActivity", "Unable to reapply the saved Shizuku settings", it) }
             }
         }
-        if (
-            subscriptions.isNotEmpty() &&
-            selectedPrivilegeMode == PrivilegeMode.ROOT.name &&
-            PrivilegeManager.isRootReady()
-        ) {
-            ImsStatusBarController.apply(
-                enabled = ImsStatusBarController.isEnabled(context),
-                subscriptionIds = subscriptions.map { it.subscriptionId }.toIntArray(),
-            )
+        if (selectedPrivilegeMode != null) {
+            withContext(Dispatchers.IO) { ImsStatusBarController.apply(context.applicationContext) }
         }
     }
     if (selectedPrivilegeMode == null || privilegeError != null || privilegeConnecting) {
@@ -521,6 +528,38 @@ fun PixelIMSApp(
             },
         )
     }
+    if (askBackground && whatsNew == null && !showShizukuRegionalWarning && subscriptions.isNotEmpty()) {
+        val root = selectedPrivilegeMode == PrivilegeMode.ROOT.name
+        fun answered() {
+            BatteryAccess.markAsked(context)
+            askBackground = false
+        }
+        AlertDialog(
+            onDismissRequest = ::answered,
+            title = { Text(stringResource(R.string.background_title)) },
+            text = {
+                Text(
+                    stringResource(
+                        when {
+                            root -> R.string.background_message_root
+                            BuiltInAccess.isSelected(context) -> R.string.background_message_built_in
+                            else -> R.string.background_message_shizuku
+                        },
+                    ),
+                )
+            },
+            confirmButton = {
+                Button(onClick = {
+                    answered()
+                    if (!root) scope.launch(Dispatchers.IO) { ImsStatusBarController.setEnabled(context.applicationContext, true) }
+                    if (!BatteryAccess.isUnrestricted(context)) BatteryAccess.request(context)
+                }) { Text(stringResource(R.string.background_allow)) }
+            },
+            dismissButton = {
+                OutlinedButton(onClick = ::answered) { Text(stringResource(R.string.not_now)) }
+            },
+        )
+    }
     if (showRecoveryDialog) {
         AlertDialog(
             onDismissRequest = { showRecoveryDialog = false },
@@ -576,6 +615,7 @@ fun PixelIMSApp(
                         Screen("controls", stringResource(R.string.controls), AppIcons.Tune),
                         Screen("network", stringResource(R.string.network), AppIcons.SignalCellularAlt),
                         Screen("field-test", stringResource(R.string.field_test_short), AppIcons.Science),
+                        Screen("coffee", stringResource(R.string.coffee_tab), AppIcons.Coffee),
                     )
                     val inst = LocalInstrument.current
                     val barShape = RoundedCornerShape(30.dp)
@@ -642,7 +682,17 @@ fun PixelIMSApp(
                                     ) {
                                         Icon(screen.icon, contentDescription = null, tint = tint, modifier = Modifier.size(21.dp))
                                         Spacer(Modifier.height(2.dp))
-                                        Text(screen.title, fontSize = 10.5.sp, lineHeight = 13.sp, fontWeight = FontWeight.SemiBold, color = tint, maxLines = 1)
+                                        // "Buy Me A Coffee!" takes two smaller lines; the others keep one.
+                                        val long = screen.title.length > 12
+                                        Text(
+                                            if (long) screen.title.replaceFirst(" A ", "\nA ") else screen.title,
+                                            fontSize = if (long) 9.sp else 10.5.sp,
+                                            lineHeight = if (long) 10.sp else 13.sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = tint,
+                                            textAlign = TextAlign.Center,
+                                            maxLines = if (long) 2 else 1,
+                                        )
                                     }
                                 }
                             }
@@ -737,6 +787,9 @@ fun PixelIMSApp(
                         composable("field-test", context.resources.getString(R.string.field_test)) {
                             FieldTestPage(subscriptions)
                         }
+                        composable("coffee", context.resources.getString(R.string.coffee_tab)) {
+                            CoffeePage()
+                        }
                         composable("config/{subId}", context.resources.getString(R.string.sim_config)) { entry ->
                             entry.arguments?.getString("subId")?.toIntOrNull()?.let { Config(navController, it) }
                         }
@@ -762,11 +815,11 @@ fun PixelIMSApp(
 private val IosPush = tween<IntOffset>(420, easing = CubicBezierEasing(0.2f, 0.9f, 0.25f, 1f))
 private val IosPushFloat = tween<Float>(420, easing = CubicBezierEasing(0.2f, 0.9f, 0.25f, 1f))
 
-/** The four tabs: they draw their own title row instead of a top bar. */
-private val TAB_ROUTES = setOf("home", "controls", "network", "field-test")
+/** The five tabs: they draw their own title row instead of a top bar. */
+private val TAB_ROUTES = setOf("home", "controls", "network", "field-test", "coffee")
 
 /** Routes that show the floating tab bar. */
-private val BAR_ROUTES = setOf("home", "controls", "network", "field-test", "config/{subId}", "bands/{subId}")
+private val BAR_ROUTES = setOf("home", "controls", "network", "field-test", "coffee", "config/{subId}", "bands/{subId}")
 
 @Suppress("ktlint:standard:function-naming")
 @Preview
