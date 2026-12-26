@@ -45,6 +45,7 @@ import androidx.lifecycle.Lifecycle
 import dev.bluehouse.enablevolte.ui.theme.NumericSmallTextStyle
 import dev.bluehouse.enablevolte.components.statusToneColor
 import dev.bluehouse.enablevolte.MobileRadioIsolation
+import dev.bluehouse.enablevolte.describeLivePhysicalChannels
 import dev.bluehouse.enablevolte.MobileRadioIsolationSession
 import dev.bluehouse.enablevolte.PrivilegeManager
 import dev.bluehouse.enablevolte.PrivilegeMode
@@ -204,12 +205,16 @@ private fun PhysicalChannelsPage() {
     var loading by remember { mutableStateOf(false) }
 
     fun capture() {
-        if (PrivilegeManager.activeMode != PrivilegeMode.ROOT || !PrivilegeManager.isRootReady()) return
+        if (!PrivilegeManager.isAccessReady()) return
         scope.launch {
             loading = true
             output = withContext(Dispatchers.IO) {
-                PrivilegeManager.getRootTelephonyDiagnostic("physical")
-                    ?: "Root telephony service is unavailable."
+                if (PrivilegeManager.activeMode == PrivilegeMode.ROOT) {
+                    PrivilegeManager.getRootTelephonyDiagnostic("physical") ?: "Root telephony service is unavailable."
+                } else {
+                    PrivilegeManager.readLivePhysicalChannels()?.let(::describeLivePhysicalChannels)
+                        ?: "This Android version does not let the shell read the current carriers. Root mode can."
+                }
             }
             loading = false
         }
@@ -222,11 +227,11 @@ private fun PhysicalChannelsPage() {
     ) {
         HeaderText("Physical Channels — PCC / SCC")
         Text(
-            "Root mode reads Android’s active PhysicalChannelConfig list: primary/secondary status, " +
+            "Reads Android’s active PhysicalChannelConfig list: primary/secondary status, " +
                 "RAT, band, PCI, channel, bandwidth, and frequency. Entries cover all active modems.",
             style = MaterialTheme.typography.bodySmall,
         )
-        if (PrivilegeManager.activeMode == PrivilegeMode.ROOT && PrivilegeManager.isRootReady()) {
+        if (PrivilegeManager.isAccessReady()) {
             Button(enabled = !loading, onClick = { capture() }) {
                 Text(if (loading) "Reading physical channels…" else "Refresh physical channels")
             }
@@ -246,8 +251,7 @@ private fun PhysicalChannelsPage() {
         } else {
             Panel(Modifier.fillMaxWidth()) {
                 Text(
-                    "Root required. Shizuku cannot read READ_PRECISE_PHONE_STATE physical-channel " +
-                        "internals on current Tensor Pixel builds.",
+                    "${PrivilegeManager.modeName(LocalContext.current)} access is not connected. Open Home to connect it.",
                     modifier = Modifier.padding(16.dp),
                 )
             }

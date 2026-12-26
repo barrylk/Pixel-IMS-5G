@@ -1,5 +1,19 @@
 # Changelog
 
+### 2.4.4 - VoLTE icon that stays, live network, Buy Me A Coffee
+
+- **The VoLTE and VoWiFi icons survive closing the app.** With root, the service that draws them now runs apart from the app. Without root a small foreground service keeps them up to date through Shizuku or built-in access; it is off until the user agrees. Built-in access keeps Wireless debugging on while the icons are on.
+- The app asks once for unrestricted battery use, and About shows whether it is on.
+- **Fix 5G** also turns on Wi-Fi calling, adds LTE and 5G to the allowed network types when one is missing, and enables EN-DC where the modem has a switch for it. Undo restores the network types and the Wi-Fi calling switch.
+- **Install both patches** is available on every supported Tensor Pixel. The 5G band patch is skipped, with an explanation, on phones whose modem has no band table.
+- Patches record the system version they were made for, and the app says when an update has made them outdated.
+- **Live network:** old values are cleared when a reading fails, the message names the access that is missing, and readings come every 2 seconds. The carriers in use can be read without root where Android allows it. Home shows the live connection.
+- Access: a root service that does not answer no longer leaves the app on "Connecting"; a restarted phone process no longer needs an app restart; quick-settings tiles work with root; every SIM gets its saved settings back even if another one fails.
+- Android 18 Beta 2: a second way to reach hidden system calls, a memory-light background service, and advice to use built-in access where Shizuku does not start. Not tested on a Beta 2 phone yet.
+- **Buy Me A Coffee!** tab with the bank account, one-tap copy of the number and the LankaQR code; Donate button on Home. The vote is removed.
+- Christmas and New Year 2027 look until 7 January, and a New Year notification at midnight local time.
+- See the [release notes](.github/release-notes/v2.4.4.md).
+
 ### 2.4.3 - Corrected 5G guidance, WhatsApp channel
 
 - **Corrected 5G guidance without root.** Fix 5G told unrooted Pixel 6 to 8 users that root is not needed for 5G. With a Sri Lankan SIM (MCC 413) every Pixel needs root for 5G: Pixel 6, 7 and 8 for the carrier database (`cfg.db`) patch, Pixel 9 and 10 for that patch and the 5G band patch. VoLTE and LTE+ still work without root.

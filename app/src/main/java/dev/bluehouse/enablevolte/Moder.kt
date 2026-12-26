@@ -49,8 +49,9 @@ import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicReference
 
+/** Read and filled from the UI, the monitors and background work at the same time. */
 object InterfaceCache {
-    val cache = HashMap<String, IInterface>()
+    val cache = java.util.concurrent.ConcurrentHashMap<String, IInterface>()
 }
 
 open class Moder {
@@ -58,13 +59,15 @@ open class Moder {
     val KEY_IMS_USER_AGENT = "ims.ims_user_agent_string"
 
     protected inline fun <reified T : IInterface> loadCachedInterface(interfaceLoader: () -> T): T {
+        // A restarted phone process or a lost helper leaves a dead binder behind; asking it again
+        // would fail until the app is closed, so look the service up afresh.
         InterfaceCache.cache[T::class.java.name]?.let {
-            return it as T
-        } ?: run {
-            val i = interfaceLoader()
-            InterfaceCache.cache[T::class.java.name] = i
-            return i
+            if (it.asBinder()?.isBinderAlive != false) return it as T
+            InterfaceCache.cache.remove(T::class.java.name)
         }
+        val i = interfaceLoader()
+        InterfaceCache.cache[T::class.java.name] = i
+        return i
     }
 
     protected val carrierConfigLoader: ICarrierConfigLoader
@@ -247,6 +250,7 @@ class SubscriptionModer(
         private const val LAST_NR_AVAIL_PREFIX = "last_nr_availability_"
         private const val LAST_PROFILE_MODE_PREFIX = "last_radio_profile_mode_"
         private const val LAST_CA_PREFIX = "last_tensor_ca_"
+        private const val LAST_WFC_PREFIX = "last_wifi_calling_"
         private const val CACHED_LTE_BANDS_PREFIX = "cached_lte_bands_"
         private const val CACHED_NR_BANDS_PREFIX = "cached_nr_bands_"
         private const val BAND_CACHE_VALID_PREFIX = "band_cache_valid_"
@@ -390,12 +394,19 @@ class SubscriptionModer(
         val volteKept: Boolean,
         /** The network registered this SIM for calling after the restart. */
         val imsRegistered: Boolean,
+        /** Wi-Fi calling is offered for this SIM and its switch is on; the carrier still decides. */
+        val wifiCalling: Boolean = false,
+        /** The phone is allowed to use both LTE and 5G on this SIM; null when Android did not say. */
+        val nrAllowed: Boolean? = null,
+        /** 5G alongside LTE (EN-DC): null when this modem has no switch for it. */
+        val endc: Boolean? = null,
     )
 
     /**
-     * The Android half of "Fix 5G": VoLTE, VoNR, the LTE+ icon, LTE carrier aggregation and
-     * 5G NSA + SA. Bands and the network-type preference are left as they are. Undo restores
-     * the previous state from the snapshot.
+     * The Android half of "Fix 5G": VoLTE, VoNR, Wi-Fi calling, the LTE+ icon, LTE carrier
+     * aggregation and 5G NSA + SA. LTE and 5G are added to the allowed network types when one of
+     * them is missing; nothing is taken away and bands stay as they are. Undo restores the
+     * previous state from the snapshot.
      */
     suspend fun applyFiveGSettings(): FiveGSettingsResult {
         saveChangeSnapshot("Fix 5G: carrier settings")
@@ -407,6 +418,11 @@ class SubscriptionModer(
             it.putBoolean(CarrierConfigManager.KEY_HIDE_ENHANCED_4G_LTE_BOOL, false)
             it.putBoolean(CarrierConfigManager.KEY_HIDE_LTE_PLUS_DATA_ICON_BOOL, false)
             it.putBoolean(CarrierConfigManager.KEY_SHOW_4G_FOR_LTE_DATA_ICON_BOOL, false)
+            it.putBoolean(CarrierConfigManager.KEY_CARRIER_WFC_IMS_AVAILABLE_BOOL, true)
+            it.putBoolean(CarrierConfigManager.KEY_EDITABLE_WFC_MODE_BOOL, true)
+            it.putBoolean(CarrierConfigManager.KEY_EDITABLE_WFC_ROAMING_MODE_BOOL, true)
+            it.putBoolean(CarrierConfigManager.KEY_SHOW_WIFI_CALLING_ICON_IN_STATUS_BAR_BOOL, true)
+            it.putBoolean(CarrierConfigManager.KEY_SHOW_IMS_REGISTRATION_STATUS_BOOL, true)
             if (vonrSupported) {
                 it.putBoolean(CarrierConfigManager.KEY_VONR_ENABLED_BOOL, true)
                 it.putBoolean(CarrierConfigManager.KEY_VONR_SETTING_VISIBILITY_BOOL, true)
@@ -416,6 +432,14 @@ class SubscriptionModer(
                 intArrayOf(CarrierConfigManager.CARRIER_NR_AVAILABILITY_NSA, CarrierConfigManager.CARRIER_NR_AVAILABILITY_SA),
             )
         }
+        val phone = this.loadCachedInterface { telephony }
+        val nrAllowed = allowLteAndNr(phone)
+        val endc = enableEndc(phone)
+        // Android's own Wi-Fi calling switch, which many carriers never show on these phones.
+        val wifiCalling = runCatching {
+            if (!phone.isVoWiFiSettingEnabled(subscriptionId)) phone.setVoWiFiSettingEnabled(subscriptionId, true)
+            phone.isVoWiFiSettingEnabled(subscriptionId)
+        }.onFailure { Log.w(TAG, "The Wi-Fi calling switch could not be changed", it) }.getOrDefault(false)
         val ca = if (getTensorLteCaEnabled() == true) true else setTensorLteCaEnabled(true)
         restartIMSRegistration()
         settlePause(750)
@@ -427,8 +451,40 @@ class SubscriptionModer(
             lteCa = ca,
             volteKept = isVoLteOptedIn,
             imsRegistered = awaitImsRegistration(),
+            wifiCalling = wifiCalling && runCatching { getBooleanValue(CarrierConfigManager.KEY_CARRIER_WFC_IMS_AVAILABLE_BOOL) }.getOrDefault(false),
+            nrAllowed = nrAllowed,
+            endc = endc,
         )
     }
+
+    /**
+     * A SIM that lost 5G (or LTE, which NSA 5G needs) from its allowed network types never gets it
+     * back by itself, whatever the carrier settings say. Only adds what is missing.
+     */
+    private fun allowLteAndNr(phone: ITelephony): Boolean? = runCatching {
+        val wanted = TelephonyManager.NETWORK_TYPE_BITMASK_LTE or TelephonyManager.NETWORK_TYPE_BITMASK_NR
+        listOf(
+            TelephonyManager.ALLOWED_NETWORK_TYPES_REASON_CARRIER,
+            TelephonyManager.ALLOWED_NETWORK_TYPES_REASON_USER,
+        ).map { reason ->
+            val current = phone.getAllowedNetworkTypesForReason(subscriptionId, reason)
+            // Zero or less means "no restriction recorded", which already allows both.
+            current <= 0L || current and wanted == wanted ||
+                setAllowedNetworkTypesForReason(phone, reason, current or wanted)
+        }.all { it }
+    }.onFailure { Log.w(TAG, "Unable to read or change the allowed network types", it) }.getOrNull()
+
+    /** Lets the modem add a 5G carrier next to LTE, where it has a switch for that. */
+    private fun enableEndc(phone: ITelephony): Boolean? = runCatching {
+        if (!phone.isRadioInterfaceCapabilitySupported(TelephonyManager.CAPABILITY_NR_DUAL_CONNECTIVITY_CONFIGURATION_AVAILABLE)) {
+            return null
+        }
+        if (!phone.isNrDualConnectivityEnabled(subscriptionId)) {
+            phone.setNrDualConnectivityState(subscriptionId, TelephonyManager.NR_DUAL_CONNECTIVITY_ENABLE)
+            settlePause(500)
+        }
+        phone.isNrDualConnectivityEnabled(subscriptionId)
+    }.onFailure { Log.w(TAG, "Unable to read or change NR dual connectivity", it) }.getOrNull()
 
     val radioModeIndex: Int
         get() {
@@ -514,6 +570,10 @@ class SubscriptionModer(
                 LAST_CA_PREFIX + subscriptionId,
                 when (getTensorLteCaEnabled()) { true -> 1; false -> 0; null -> -1 },
             )
+            .putInt(
+                LAST_WFC_PREFIX + subscriptionId,
+                runCatching { if (phone.isVoWiFiSettingEnabled(subscriptionId)) 1 else 0 }.getOrDefault(-1),
+            )
             .apply()
     }
 
@@ -572,6 +632,11 @@ class SubscriptionModer(
             val caRestored = runCatching { setTensorLteCaEnabled(it == 1) }.getOrNull()
             if (caRestored == false) restored = false
         }
+        prefs.getInt(LAST_WFC_PREFIX + subscriptionId, -1).takeIf { it >= 0 }?.let { was ->
+            runCatching {
+                if (phone.isVoWiFiSettingEnabled(subscriptionId) != (was == 1)) phone.setVoWiFiSettingEnabled(subscriptionId, was == 1)
+            }.onFailure { restored = false }
+        }
         clearLastChange(prefs)
         runCatching { restartIMSRegistration() }
         return restored
@@ -587,6 +652,7 @@ class SubscriptionModer(
             .remove(LAST_NR_AVAIL_PREFIX + subscriptionId)
             .remove(LAST_PROFILE_MODE_PREFIX + subscriptionId)
             .remove(LAST_CA_PREFIX + subscriptionId)
+            .remove(LAST_WFC_PREFIX + subscriptionId)
             .apply()
     }
 
@@ -687,7 +753,30 @@ class SubscriptionModer(
     )
 
     @SuppressLint("MissingPermission")
-    fun getRadioDiagnostics(): RadioDiagnostics {
+    /** The operator's name and the technology in use ("5G NSA", "LTE+"), without scanning for cells. */
+    fun getQuickStatus(): Pair<String, String>? {
+        val state = this.loadCachedInterface { telephony }
+            .getServiceStateForSlot(simSlotIndex, false, false, "com.android.shell", null) ?: return null
+        val network = liveCarrierName(state.operatorAlphaLong.orEmpty(), state.operatorNumeric.orEmpty(), "Mobile network")
+        if (state.state != ServiceState.STATE_IN_SERVICE) {
+            return network to if (state.state == ServiceState.STATE_POWER_OFF) "Radio off" else "No service"
+        }
+        val rat = state.getNetworkRegistrationInfo(NetworkRegistrationInfo.DOMAIN_PS, AccessNetworkConstants.TRANSPORT_TYPE_WWAN)
+            ?.accessNetworkTechnology?.let(TelephonyManager::getNetworkTypeName) ?: "Unknown"
+        val nrState = runCatching { state.javaClass.getMethod("getNrState").invoke(state) as Int }.getOrDefault(0)
+        val aggregated = runCatching { state.javaClass.getMethod("isUsingCarrierAggregation").invoke(state) as Boolean }.getOrDefault(false)
+        return network to displayTechnology(rat, nrState, aggregated)
+    }
+
+    private fun displayTechnology(dataRat: String, nrState: Int, usingCarrierAggregation: Boolean): String = when {
+        dataRat == "NR" -> "5G SA"
+        dataRat == "LTE" && nrState == ReadinessRules.NR_STATE_CONNECTED -> "5G NSA"
+        dataRat == "LTE" && usingCarrierAggregation -> "LTE+"
+        else -> dataRat
+    }
+
+    /** [scanTimeoutMs] is how long to wait for a fresh cell scan before using the last known cells. */
+    fun getRadioDiagnostics(scanTimeoutMs: Long = 4_000): RadioDiagnostics {
         val phone = this.loadCachedInterface { telephony }
         var refreshedCells: List<CellInfo>? = null
         val refreshLatch = CountDownLatch(1)
@@ -704,7 +793,7 @@ class SubscriptionModer(
         }
         val cells = try {
             phone.requestCellInfoUpdate(subscriptionId, callback, "com.android.shell", null)
-            refreshLatch.await(4, TimeUnit.SECONDS)
+            refreshLatch.await(scanTimeoutMs, TimeUnit.MILLISECONDS)
             refreshedCells ?: phone.getAllCellInfo("com.android.shell", null) ?: emptyList()
         } catch (e: Exception) {
             Log.w(TAG, "Unable to read visible cells", e)
@@ -822,12 +911,7 @@ class SubscriptionModer(
             state?.javaClass?.getMethod("isUsingCarrierAggregation")?.invoke(state) as Boolean
         }.getOrDefault(false)
         val dataRat = registration?.accessNetworkTechnology?.let(TelephonyManager::getNetworkTypeName) ?: "Unknown"
-        val displayTechnology = when {
-            dataRat == "NR" -> "5G SA"
-            dataRat == "LTE" && nrState == 3 -> "5G NSA"
-            dataRat == "LTE" && usingCarrierAggregation -> "LTE+"
-            else -> dataRat
-        }
+        val displayTechnology = displayTechnology(dataRat, nrState, usingCarrierAggregation)
         // The cell scan sometimes omits CQI, RSSI or timing advance for the serving LTE cell
         // while Android's live signal report still has them; fill only those gaps from it.
         val liveLte = runCatching {

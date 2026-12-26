@@ -5,13 +5,22 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.ServiceConnection
+import android.content.pm.PackageManager
 import android.net.wifi.IWifiManager
+import android.os.Handler
 import android.os.IBinder
+import android.os.Looper
 import android.os.ServiceManager
+import android.os.DeadObjectException
+import android.os.Parcel
+import android.os.ParcelFileDescriptor
 import android.util.Log
 import com.topjohnwu.superuser.Shell
 import com.topjohnwu.superuser.ipc.RootService
+import rikka.shizuku.Shizuku
 import rikka.shizuku.ShizukuBinderWrapper
+import java.util.concurrent.ExecutionException
+import java.util.concurrent.FutureTask
 import java.util.concurrent.TimeUnit
 
 enum class PrivilegeMode {
@@ -23,6 +32,8 @@ object PrivilegeManager {
     private const val TAG = "PrivilegeManager"
     private const val PREFS = "pixel_ims_privilege"
     private const val MODE = "mode"
+    private const val ROOT_BIND_TIMEOUT_MS = 20_000L
+    private const val ROOT_RESTART_PAUSE_MS = 500L
 
     @Volatile
     private var rootBridge: IPrivilegedService? = null
@@ -58,7 +69,8 @@ object PrivilegeManager {
 
     fun clearMode(context: Context) {
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().remove(MODE).apply()
-        disconnectRoot()
+        disconnectRoot(context)
+        ImsStatusService.stop(context)
         InterfaceCache.cache.clear()
     }
 
@@ -82,10 +94,78 @@ object PrivilegeManager {
             rootBridge?.getTelephonyDiagnosticSnapshot(kind)
         } catch (error: Throwable) {
             Log.w(TAG, "Root diagnostic '$kind' failed", error)
-            rootBridge = null
-            rootConnection = null
-            InterfaceCache.cache.clear()
+            // One failed reading is not a lost root service; only a dead one is dropped.
+            if (error is DeadObjectException) {
+                rootBridge = null
+                rootConnection = null
+                InterfaceCache.cache.clear()
+            }
             null
+        }
+    }
+
+    /** Whether the chosen access mode can be used right now. Never shows a prompt. */
+    fun isAccessReady(): Boolean = if (activeMode == PrivilegeMode.ROOT) isRootReady() else isShellReady()
+
+    private fun isShellReady(): Boolean = runCatching {
+        Shizuku.pingBinder() && Shizuku.checkSelfPermission() == PackageManager.PERMISSION_GRANTED
+    }.getOrDefault(false)
+
+    /** Whether the connected root service outlives the app. */
+    @Volatile
+    var rootIsDaemon = false
+        private set
+
+    /** Set once this Android build refuses the dump to the shell, so it is not asked every few seconds. */
+    @Volatile
+    private var registryRefused = false
+
+    /** The carriers the modem uses now, in any access mode; blank or null when they cannot be read. */
+    fun readLivePhysicalChannels(): String? = when {
+        activeMode == PrivilegeMode.ROOT -> getRootTelephonyDiagnostic("physical-live")
+        registryRefused || !isShellReady() -> null
+        else -> runCatching { dumpRegistryAsShell() }
+            .onFailure {
+                Log.w(TAG, "Current carriers could not be read through the shell", it)
+                if (it is SecurityException) registryRefused = true
+            }
+            .getOrNull()
+    }
+
+    /**
+     * `dumpsys telephony.registry` without a command: the shell may dump it, and Shizuku and the
+     * built-in helper forward the call. The service writes into a pipe, read here at the same time
+     * because a full pipe would block it.
+     */
+    private fun dumpRegistryAsShell(): String {
+        val service = ServiceManager.getService("telephony.registry") ?: error("The telephony registry is unavailable")
+        val (readEnd, writeEnd) = ParcelFileDescriptor.createPipe()
+        val result = FutureTask {
+            ParcelFileDescriptor.AutoCloseInputStream(readEnd).bufferedReader().use { reader ->
+                var refused = false
+                val text = readLivePhysicalRegistry(reader.lineSequence().onEach { if (it.startsWith("Permission Denial")) refused = true })
+                if (refused) throw SecurityException("The telephony registry refused the shell")
+                text
+            }
+        }
+        Thread(result, "registry-dump").start()
+        val data = Parcel.obtain()
+        val reply = Parcel.obtain()
+        try {
+            writeEnd.use {
+                data.writeFileDescriptor(it.fileDescriptor)
+                data.writeStringArray(emptyArray())
+                ShizukuBinderWrapper(service).transact(IBinder.DUMP_TRANSACTION, data, reply, 0)
+            }
+            reply.readException()
+        } finally {
+            data.recycle()
+            reply.recycle()
+        }
+        return try {
+            result.get(3, TimeUnit.SECONDS)
+        } catch (error: ExecutionException) {
+            throw error.cause ?: error
         }
     }
 
@@ -226,12 +306,19 @@ object PrivilegeManager {
         }
         // Verify a root shell before queuing a RootService bind. KernelSU authorizes the app
         // UID in its manager; a denied shell must not leave libsu's service bind pending.
-        requestRootShell(context, reapplyPersistedConfig)
+        requestRootShell(context, reapplyPersistedConfig, daemon = ImsStatusBarController.isRootEnabled(context))
     }
+
+    /** As a daemon the root service outlives the app, which is what keeps the status-bar icons up. */
+    private fun rootServiceIntent(context: Context, daemon: Boolean) =
+        Intent(context, PrivilegedService::class.java).apply {
+            if (daemon) addCategory(RootService.CATEGORY_DAEMON_MODE)
+        }
 
     private fun requestRootShell(
         context: Context,
         reapplyPersistedConfig: Boolean,
+        daemon: Boolean,
     ) {
         Thread {
             val opened = runCatching {
@@ -252,7 +339,7 @@ object PrivilegeManager {
                     )
                     return@execute
                 }
-                bindRootService(context, reapplyPersistedConfig, shell)
+                bindRootService(context, reapplyPersistedConfig, shell, daemon)
             }
         }.start()
     }
@@ -261,9 +348,15 @@ object PrivilegeManager {
         context: Context,
         reapplyPersistedConfig: Boolean,
         shell: Shell,
+        daemon: Boolean,
     ) {
         val connection = object : ServiceConnection {
+            /** An answer that comes after this connection was given up must not disturb the next one. */
+            private fun isCurrent() = rootConnection === this
+
             override fun onServiceConnected(name: ComponentName, service: IBinder) {
+                if (!isCurrent()) return
+                rootIsDaemon = daemon
                 rootBridge = IPrivilegedService.Stub.asInterface(service)
                 val ready = isRootReady()
                 Log.i(TAG, "Root service connected: component=$name ready=$ready")
@@ -276,6 +369,7 @@ object PrivilegeManager {
             }
 
             override fun onServiceDisconnected(name: ComponentName) {
+                if (!isCurrent()) return
                 Log.w(TAG, "Root service disconnected: $name")
                 rootBridge = null
                 rootConnection = null
@@ -284,6 +378,7 @@ object PrivilegeManager {
             }
 
             override fun onNullBinding(name: ComponentName) {
+                if (!isCurrent()) return
                 rootBridge = null
                 rootConnection = null
                 finishRootConnection(
@@ -294,6 +389,7 @@ object PrivilegeManager {
             }
 
             override fun onBindingDied(name: ComponentName) {
+                if (!isCurrent()) return
                 Log.w(TAG, "Root service binding died: $name")
                 rootBridge = null
                 rootConnection = null
@@ -302,8 +398,28 @@ object PrivilegeManager {
             }
         }
         rootConnection = connection
+
+        /** Main thread. Gives up on this connection, once. */
+        fun failed(reason: String) {
+            if (rootConnection !== connection || rootBridge != null) return
+            Log.w(TAG, "$reason (daemon=$daemon)")
+            runCatching { RootService.unbind(connection) }
+            rootConnection = null
+            if (daemon) {
+                // Some root setups refuse a detached service; the ordinary one still does everything
+                // else, only the icons then end with the app.
+                requestRootShell(context, reapplyPersistedConfig, daemon = false)
+            } else {
+                finishRootConnection(false, reason)
+            }
+        }
+        // Without this a root service that never answers left the app on "Connecting" for good.
+        Handler(Looper.getMainLooper()).postDelayed(
+            { failed("The root service did not answer. Check Pixel IMS 5G in your root manager and try again.") },
+            ROOT_BIND_TIMEOUT_MS,
+        )
         runCatching {
-            val intent = Intent(context, PrivilegedService::class.java)
+            val intent = rootServiceIntent(context, daemon)
             // Execute the launch task on the verified shell; RootService.bind() would create
             // another main shell using libsu's direct Runtime.exec("su") path.
             val task = RootService.bindOrTask(intent, context.mainExecutor, connection)
@@ -312,10 +428,7 @@ object PrivilegeManager {
                     if (task != null) shell.execTask(task)
                 } catch (error: Exception) {
                     Log.w(TAG, "Root service launch failed", error)
-                    context.mainExecutor.execute {
-                        runCatching { RootService.unbind(connection) }
-                        finishRootConnection(false, "Root service launch failed: ${error.message}")
-                    }
+                    context.mainExecutor.execute { failed("Root service launch failed: ${error.message}") }
                 } finally {
                     runCatching { shell.waitAndClose(2, TimeUnit.SECONDS) }
                 }
@@ -361,11 +474,31 @@ object PrivilegeManager {
         rootRequests.complete(connectionResult).forEach { callback -> callback(connectionResult) }
     }
 
-    fun disconnectRoot() {
-        rootConnection?.let { runCatching { RootService.unbind(it) } }
+    /** Ends the root service too, which would otherwise keep running with its icons. Main thread. */
+    fun disconnectRoot(context: Context) {
+        if (rootBridge != null) {
+            runCatching { rootBridge?.setImsStatusBarMonitoring(false, intArrayOf()) }
+        }
+        val connection = rootConnection
+        // Cleared first, so that the callbacks of the ending service are recognised as old.
         rootConnection = null
+        // Only over the open connection: stopping a daemon that is not connected would ask for root again.
+        if (rootBridge != null && rootIsDaemon) {
+            runCatching { RootService.stop(rootServiceIntent(context, daemon = true)) }
+                .onFailure { Log.w(TAG, "Unable to stop the root service", it) }
+        }
+        connection?.let { runCatching { RootService.unbind(it) } }
         rootBridge = null
+        rootIsDaemon = false
         finishRootConnection(false, "Root service was disconnected")
+    }
+
+    /** Starts the root service again in the form the icon setting needs. Main thread. */
+    fun restartRoot(context: Context, result: (Boolean) -> Unit) {
+        disconnectRoot(context)
+        Handler(Looper.getMainLooper()).postDelayed({
+            connectRoot(context, reapplyPersistedConfig = false) { ready, _ -> result(ready) }
+        }, ROOT_RESTART_PAUSE_MS)
     }
 
     fun getPrivilegedWifiState(): Int =

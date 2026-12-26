@@ -13,6 +13,9 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+    <!-- Asked for with an explanation, to keep the VoLTE icon up after the app is closed. -->
+    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
     <!-- Granted by the built-in helper itself, so it can switch Wireless debugging on after a reboot. -->
     <uses-permission
         android:name="android.permission.WRITE_SECURE_SETTINGS"
@@ -109,6 +112,22 @@
             android:name=".builtin.BuiltInPairingService"
             android:exported="false"
             android:foregroundServiceType="shortService" />
+        <service
+            android:name=".ImsStatusService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Keeps the VoLTE and VoWiFi status-bar icons matching the phone's calling registration, at the user's request" />
+        </service>
+        <receiver
+            android:name=".NewYearReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+            </intent-filter>
+        </receiver>
         <!-- The ADB shell holds this permission; ordinary apps cannot get it. -->
         <provider
             android:name=".builtin.BuiltInBinderProvider"

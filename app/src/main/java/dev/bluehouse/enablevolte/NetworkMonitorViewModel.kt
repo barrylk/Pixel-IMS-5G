@@ -1,6 +1,7 @@
 package dev.bluehouse.enablevolte
 
 import android.app.Application
+import android.os.SystemClock
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
@@ -100,8 +101,11 @@ class NetworkMonitorViewModel(
         _state.value = _state.value.copy(sampling = true)
         pump = viewModelScope.launch {
             while (isActive) {
+                val began = SystemClock.elapsedRealtime()
                 sampleOnce()
-                delay(SAMPLE_INTERVAL_MS)
+                // The reading itself takes a moment, so count from its start: a steady beat.
+                val spent = SystemClock.elapsedRealtime() - began
+                delay((SAMPLE_INTERVAL_MS - spent).coerceAtLeast(MIN_PAUSE_MS))
             }
         }
     }
@@ -120,22 +124,39 @@ class NetworkMonitorViewModel(
 
     private suspend fun sampleOnce() {
         val (diagnostics, physical) = withContext(Dispatchers.IO) {
-            val radio = runCatching { moder.getRadioDiagnostics() }.getOrNull()
+            val radio = runCatching { moder.getRadioDiagnostics(scanTimeoutMs = SCAN_TIMEOUT_MS) }
+                .onFailure { android.util.Log.w("NetworkMonitor", "Radio read failed", it) }
+                .getOrNull()
+                // A lost helper answers every question with nothing. That is no reading, not "no service".
+                ?.takeUnless { it.cells.isEmpty() && it.serviceStateSummary.isEmpty() }
             val channels = runCatching {
                 // Use the same privileged subscription bridge as the radio read. The
                 // app itself need not hold READ_PHONE_STATE in root/Shizuku mode.
                 val slot = moder.simSlotIndex
-                parseLivePhysicalChannels(PrivilegeManager.getRootTelephonyDiagnostic("physical-live").orEmpty(), slot)
+                parseLivePhysicalChannels(PrivilegeManager.readLivePhysicalChannels().orEmpty(), slot)
             }.onFailure { android.util.Log.w("NetworkMonitor", "Current carrier read failed", it) }.getOrDefault(emptyList())
             radio to channels
         }
         val previous = _state.value
 
         if (diagnostics == null) {
+            // Old values must not pass for live ones, so they go; the log and the graph stay.
             _state.value = previous.copy(
                 loading = false,
                 available = false,
-                message = "The radio did not answer. Root or Shizuku has to be connected to read cell information.",
+                message = if (PrivilegeManager.isAccessReady()) {
+                    "The radio did not answer. Trying again…"
+                } else {
+                    "${PrivilegeManager.modeName(getApplication())} access is not connected, so nothing live can be read. " +
+                        "Open Home to connect it; this page continues by itself."
+                },
+                serviceState = "",
+                radio = null,
+                connection = null,
+                physicalChannels = emptyList(),
+                serving = null,
+                anchor = null,
+                neighbours = emptyList(),
             )
             return
         }
@@ -245,7 +266,9 @@ class NetworkMonitorViewModel(
     }
 
     companion object {
-        private const val SAMPLE_INTERVAL_MS = 3_000L
+        private const val SAMPLE_INTERVAL_MS = 2_000L
+        private const val MIN_PAUSE_MS = 400L
+        private const val SCAN_TIMEOUT_MS = 2_000L
         private const val HISTORY_LENGTH = 90
         private const val EVENT_LIMIT = 60
         private const val SIGNAL_DROP_DB = 12

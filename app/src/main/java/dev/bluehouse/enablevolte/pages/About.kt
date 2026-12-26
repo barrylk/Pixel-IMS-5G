@@ -1,6 +1,10 @@
 package dev.bluehouse.enablevolte.pages
 
-import dev.bluehouse.enablevolte.components.VoteCard
+import dev.bluehouse.enablevolte.BatteryAccess
+import dev.bluehouse.enablevolte.Festivity
+import dev.bluehouse.enablevolte.builtin.BuiltInAccess
+import androidx.lifecycle.compose.LifecycleResumeEffect
+import java.time.LocalDate
 import android.app.Activity
 import android.app.DownloadManager
 import android.content.Intent
@@ -36,7 +40,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import dev.bluehouse.enablevolte.BuildConfig
-import dev.bluehouse.enablevolte.CarrierModer
 import dev.bluehouse.enablevolte.ImsStatusBarController
 import dev.bluehouse.enablevolte.PrivilegeManager
 import dev.bluehouse.enablevolte.PrivilegeMode
@@ -97,6 +100,12 @@ fun About() {
     var downloadProgress by remember { mutableStateOf<UpdateDownloadProgress?>(null) }
     var showCurrentChangelog by rememberSaveable { mutableStateOf(false) }
     var statusIndicatorsEnabled by rememberSaveable { mutableStateOf(ImsStatusBarController.isEnabled(context)) }
+    var unrestricted by remember { mutableStateOf(BatteryAccess.isUnrestricted(context)) }
+    LifecycleResumeEffect(Unit) {
+        // Back from Android's battery question.
+        unrestricted = BatteryAccess.isUnrestricted(context)
+        onPauseOrDispose {}
+    }
     val currentChangelog = remember { UpdateManager.currentChangelog(context) }
     val open: (String) -> Unit = { UpdateManager.open(context, it) }
 
@@ -195,20 +204,41 @@ fun About() {
         GroupCard {
             ListRow(
                 stringResource(R.string.status_bar_indicators_toggle),
-                subtitle = stringResource(R.string.status_bar_indicators_description),
+                subtitle = stringResource(
+                    when {
+                        PrivilegeManager.selectedMode(context) == PrivilegeMode.ROOT -> R.string.status_bar_indicators_description
+                        BuiltInAccess.isSelected(context) -> R.string.status_bar_indicators_description_built_in
+                        else -> R.string.status_bar_indicators_description_shizuku
+                    },
+                ),
                 leading = { IconTile(AppIcons.Signal, IosColors.green) },
             ) {
                 ClearSwitch(statusIndicatorsEnabled, {
                     statusIndicatorsEnabled = it
-                    val subscriptionIds =
-                        if (PrivilegeManager.activeMode == PrivilegeMode.ROOT && PrivilegeManager.isRootReady()) {
-                            runCatching { CarrierModer(context).subscriptions.map { s -> s.subscriptionId }.toIntArray() }
-                                .getOrDefault(intArrayOf())
-                        } else {
-                            intArrayOf()
-                        }
-                    ImsStatusBarController.setEnabled(context, it, subscriptionIds)
+                    scope.launch(Dispatchers.IO) { ImsStatusBarController.setEnabled(context.applicationContext, it) }
                 })
+            }
+            IconRowDivider()
+            ListRow(
+                "Unrestricted battery use",
+                subtitle = if (unrestricted) {
+                    "On. Android will not stop the app in the background."
+                } else {
+                    "Off. Android may stop the app in the background, and the VoLTE icon with it. Tap to allow."
+                },
+                onClick = if (unrestricted) null else ({ BatteryAccess.request(context) }),
+                leading = { IconTile(AppIcons.Bolt, IosColors.orange) },
+            ) { if (unrestricted) RowValue("On") else Chevron() }
+        }
+
+        if (Festivity.seasonOn(LocalDate.now()) != null) {
+            GroupLabel("Season")
+            GroupCard {
+                ListRow(
+                    "Christmas and New Year look",
+                    subtitle = "Festive colours and a greeting on Home, until 7 January",
+                    leading = { IconTile(AppIcons.AutoAwesome, IosColors.red) },
+                ) { ClearSwitch(Festivity.current != null, { Festivity.setEnabled(context, it) }) }
             }
         }
 
@@ -236,10 +266,7 @@ fun About() {
             ) { Chevron() }
         }
 
-        GroupLabel("Future of the app")
-        VoteCard()
-
-        SupportSections()
+        SpecialThanks()
 
         GroupLabel(stringResource(R.string.updates))
         GroupCard {

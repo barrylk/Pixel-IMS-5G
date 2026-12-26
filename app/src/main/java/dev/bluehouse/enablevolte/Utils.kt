@@ -35,6 +35,16 @@ fun checkShizukuPermission(code: Int): ShizukuStatus =
         ShizukuStatus.STOPPED
     }
 
+/**
+ * For the quick-settings tiles, which Android opens without the app: true when settings can be read
+ * now. Asks for Shizuku's permission only where Shizuku is the chosen access.
+ */
+fun tileAccessReady(context: android.content.Context): Boolean {
+    val mode = PrivilegeManager.selectedMode(context) ?: return false
+    if (PrivilegeManager.activeMode != mode) PrivilegeManager.activate(context, mode)
+    return if (mode == PrivilegeMode.ROOT) PrivilegeManager.isRootReady() else checkShizukuPermission(0) == ShizukuStatus.GRANTED
+}
+
 val SubscriptionInfo.uniqueName: String
     get() = "${this.displayName} (SIM ${this.simSlotIndex + 1})"
 

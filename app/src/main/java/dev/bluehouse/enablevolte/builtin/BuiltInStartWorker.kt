@@ -18,6 +18,7 @@ import androidx.work.Worker
 import androidx.work.WorkerParameters
 import dev.bluehouse.enablevolte.HiddenApiAccess
 import dev.bluehouse.enablevolte.HomeActivity
+import dev.bluehouse.enablevolte.ImsStatusBarController
 import dev.bluehouse.enablevolte.PrivilegeManager
 import dev.bluehouse.enablevolte.PrivilegeMode
 import dev.bluehouse.enablevolte.R
@@ -43,8 +44,8 @@ class BuiltInStartWorker(
         }
         runCatching { ShizukuBootReapply.reapplyOncePerBoot(context) }
             .onFailure { Log.w("BuiltInStartWorker", "Unable to reapply the saved settings", it) }
-        // Nothing needs the helper now unless the user has the app open.
-        if (!BuiltInAccess.appOnScreen) BuiltInAccess.restoreDebugging(context)
+        // Nothing needs the helper now unless the user has the app open or keeps the status icons on.
+        if (!BuiltInAccess.appOnScreen && !ImsStatusBarController.needsBuiltInHelper(context)) BuiltInAccess.restoreDebugging(context)
         return Result.success()
     }
 

@@ -28,7 +28,7 @@ open class VoLTEConfigToggleQSTileService(
         val carrierModer = CarrierModer(this.applicationContext)
 
         try {
-            if (checkShizukuPermission(0) == ShizukuStatus.GRANTED && carrierModer.deviceSupportsIMS) {
+            if (tileAccessReady(this.applicationContext) && carrierModer.deviceSupportsIMS) {
                 carrierModer.subscriptions
                 val sub =
                     carrierModer.getActiveSubscriptionInfoForSimSlotIndex(this.simSlotIndex)

@@ -533,6 +533,26 @@ object AppIcons {
         )
     }
 
+    /** Lucide "coffee". */
+    val Coffee: ImageVector by lazy {
+        lucide(
+            "coffee",
+            "M10 2v2",
+            "M14 2v2",
+            "M16 8a1 1 0 0 1 1 1v8a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4V9a1 1 0 0 1 1-1h14a4 4 0 1 1 0 8h-1",
+            "M6 2v2",
+        )
+    }
+
+    /** Lucide "copy". */
+    val Copy: ImageVector by lazy {
+        lucide(
+            "copy",
+            "M10 8h10a2 2 0 0 1 2 2v10a2 2 0 0 1 -2 2h-10a2 2 0 0 1 -2 -2v-10a2 2 0 0 1 2 -2Z",
+            "M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2",
+        )
+    }
+
     /** Lucide "linkedin". */
     val Linkedin: ImageVector by lazy {
         lucide(

@@ -1,6 +1,7 @@
 package dev.bluehouse.enablevolte.ui.theme
 
 import android.app.Activity
+import dev.bluehouse.enablevolte.Festival
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.LocalIndication
@@ -164,6 +165,28 @@ private val LightColorScheme =
  * 1.0.9 cut them to 10dp to look severe, which made panels read as boxes ruled
  * onto the page. Glass has thickness, and thickness has a radius.
  */
+/**
+ * The season only colours the light behind the page. Text, cards and the signal colours keep their
+ * meaning and contrast.
+ */
+private fun InstrumentColors.dressedFor(festival: Festival?): InstrumentColors = when (festival) {
+    null -> this
+    Festival.CHRISTMAS -> copy(
+        pools = if (isDark) {
+            listOf(Color(0xFF7D1426), Color(0xFF0E5A35), Color(0xFF5A1420))
+        } else {
+            listOf(Color(0xFFFFC9CF), Color(0xFFC4EBD2), Color(0xFFFFDCDF))
+        },
+    )
+    Festival.NEW_YEAR -> copy(
+        pools = if (isDark) {
+            listOf(Color(0xFF6B4A0A), Color(0xFF3C2378), Color(0xFF5E4310))
+        } else {
+            listOf(Color(0xFFFFE6A8), Color(0xFFDDD0FF), Color(0xFFFFEDC4))
+        },
+    )
+}
+
 /** Whole-UI scale so the concept reads at its intended size on a ~411 dp Pixel. */
 private const val UI_SCALE = 1.0f
 
@@ -181,6 +204,7 @@ private val InstrumentShapes =
 @Composable
 fun EnableVoLTETheme(
     themeMode: ThemeMode = ThemeMode.SYSTEM,
+    festival: Festival? = null,
     content: @Composable () -> Unit,
 ) {
     val darkTheme = when (themeMode) {
@@ -191,7 +215,7 @@ fun EnableVoLTETheme(
     // Dynamic colour stays off: the ramp means something, and a wallpaper does
     // not know what a good RSRP looks like.
     val colorScheme = if (darkTheme) DarkColorScheme else LightColorScheme
-    val instrument = if (darkTheme) DarkInstrument else LightInstrument
+    val instrument = (if (darkTheme) DarkInstrument else LightInstrument).dressedFor(festival)
     val view = LocalView.current
     if (!view.isInEditMode) {
         SideEffect {

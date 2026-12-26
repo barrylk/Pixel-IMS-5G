@@ -33,6 +33,8 @@ data class ShizukuProblem(
     val issue: ShizukuIssue,
     /** Official Shizuku 13.6 or older on Android 17 or newer: its app list stays empty. */
     val outdatedForAndroid17: Boolean,
+    /** Android 18 (its betas included), where Shizuku itself may not start. */
+    val android18: Boolean = false,
 ) {
     val title: String get() = when (issue) {
         ShizukuIssue.NOT_INSTALLED -> "Install Shizuku"
@@ -62,7 +64,9 @@ data class ShizukuProblem(
                 "The app needs it to read and change settings, and Android 18 lets only you turn it on. " +
                     "Come back afterwards and the app connects by itself. VoLTE stays on without it."
         }
-        return if (outdatedForAndroid17) "$main $ANDROID_17_NOTE" else main
+        val advice = if (outdatedForAndroid17) "$main $ANDROID_17_NOTE" else main
+        val shizukuFails = issue == ShizukuIssue.NOT_CONNECTED || issue == ShizukuIssue.DENIED
+        return if (android18 && shizukuFails) "$advice $ANDROID_18_NOTE" else advice
     }
 
     val action: String get() = when {
@@ -77,6 +81,8 @@ data class ShizukuProblem(
     }
 
     companion object {
+        private const val ANDROID_18_NOTE =
+            "If Shizuku does not start on Android 18, use this app's built-in access instead: About, Change access mode."
         private const val ANDROID_17_NOTE =
             "Your Shizuku version does not fully support Android 17: its list of apps stays empty (0 applications) and it can connect late. " +
                 "An updated community build fixes this. Uninstall the old Shizuku before installing it."
@@ -93,6 +99,7 @@ object ShizukuAccess {
     /** versionCode of official 13.6.0, the newest official release, which predates Android 17. */
     private const val LAST_OFFICIAL_VERSION = 1086L
     private const val ANDROID_17 = 37
+    private const val ANDROID_18 = 38
 
     fun downloadUrl(sdk: Int = Build.VERSION.SDK_INT): String = if (sdk >= ANDROID_17) ANDROID_17_URL else OFFICIAL_URL
 
@@ -112,7 +119,11 @@ object ShizukuAccess {
             version == null -> ShizukuIssue.NOT_INSTALLED
             else -> ShizukuIssue.NOT_CONNECTED
         }
-        return ShizukuProblem(issue, sdk >= ANDROID_17 && version != null && version <= LAST_OFFICIAL_VERSION)
+        return ShizukuProblem(
+            issue,
+            outdatedForAndroid17 = sdk >= ANDROID_17 && version != null && version <= LAST_OFFICIAL_VERSION,
+            android18 = sdk >= ANDROID_18,
+        )
     }
 
     /** Reads the current state without ever showing a prompt. */
