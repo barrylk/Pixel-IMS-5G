@@ -251,6 +251,7 @@ class SubscriptionModer(
         private const val LAST_PROFILE_MODE_PREFIX = "last_radio_profile_mode_"
         private const val LAST_CA_PREFIX = "last_tensor_ca_"
         private const val LAST_WFC_PREFIX = "last_wifi_calling_"
+        private const val LAST_WFC_MODE_PREFIX = "last_wifi_calling_mode_"
         private const val CACHED_LTE_BANDS_PREFIX = "cached_lte_bands_"
         private const val CACHED_NR_BANDS_PREFIX = "cached_nr_bands_"
         private const val BAND_CACHE_VALID_PREFIX = "band_cache_valid_"
@@ -435,10 +436,13 @@ class SubscriptionModer(
         val phone = this.loadCachedInterface { telephony }
         val nrAllowed = allowLteAndNr(phone)
         val endc = enableEndc(phone)
-        // Android's own Wi-Fi calling switch, which many carriers never show on these phones.
         val wifiCalling = runCatching {
-            if (!phone.isVoWiFiSettingEnabled(subscriptionId)) phone.setVoWiFiSettingEnabled(subscriptionId, true)
-            phone.isVoWiFiSettingEnabled(subscriptionId)
+            turnOnWifiCalling(
+                isOn = { phone.isVoWiFiSettingEnabled(subscriptionId) },
+                mode = { phone.getVoWiFiModeSetting(subscriptionId) },
+                setMode = { phone.setVoWiFiModeSetting(subscriptionId, it) },
+                turnOn = { phone.setVoWiFiSettingEnabled(subscriptionId, true) },
+            )
         }.onFailure { Log.w(TAG, "The Wi-Fi calling switch could not be changed", it) }.getOrDefault(false)
         val ca = if (getTensorLteCaEnabled() == true) true else setTensorLteCaEnabled(true)
         restartIMSRegistration()
@@ -574,6 +578,10 @@ class SubscriptionModer(
                 LAST_WFC_PREFIX + subscriptionId,
                 runCatching { if (phone.isVoWiFiSettingEnabled(subscriptionId)) 1 else 0 }.getOrDefault(-1),
             )
+            .putInt(
+                LAST_WFC_MODE_PREFIX + subscriptionId,
+                runCatching { phone.getVoWiFiModeSetting(subscriptionId) }.getOrDefault(-1),
+            )
             .apply()
     }
 
@@ -635,6 +643,8 @@ class SubscriptionModer(
         prefs.getInt(LAST_WFC_PREFIX + subscriptionId, -1).takeIf { it >= 0 }?.let { was ->
             runCatching {
                 if (phone.isVoWiFiSettingEnabled(subscriptionId) != (was == 1)) phone.setVoWiFiSettingEnabled(subscriptionId, was == 1)
+                val mode = prefs.getInt(LAST_WFC_MODE_PREFIX + subscriptionId, -1)
+                if (mode >= 0 && phone.getVoWiFiModeSetting(subscriptionId) != mode) phone.setVoWiFiModeSetting(subscriptionId, mode)
             }.onFailure { restored = false }
         }
         clearLastChange(prefs)
@@ -653,6 +663,7 @@ class SubscriptionModer(
             .remove(LAST_PROFILE_MODE_PREFIX + subscriptionId)
             .remove(LAST_CA_PREFIX + subscriptionId)
             .remove(LAST_WFC_PREFIX + subscriptionId)
+            .remove(LAST_WFC_MODE_PREFIX + subscriptionId)
             .apply()
     }
 

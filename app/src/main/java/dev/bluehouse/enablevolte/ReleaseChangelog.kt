@@ -32,7 +32,7 @@ object ReleaseChangelogCatalog {
                         ),
                         ChangelogItem(
                             title = "Stronger Fix 5G, with Wi-Fi calling",
-                            detail = "Fix 5G now also turns on Wi-Fi calling, allows LTE and 5G if one of them was off, and lets the modem add 5G next to LTE. Wi-Fi calling connects only if your carrier offers it.",
+                            detail = "Fix 5G now also turns on Wi-Fi calling, allows LTE and 5G if one of them was off, and lets the modem add 5G next to LTE. Calls keep preferring the mobile network, and Wi-Fi calling connects only if your carrier offers it.",
                             tone = ChangelogTone.FEATURE,
                         ),
                         ChangelogItem(

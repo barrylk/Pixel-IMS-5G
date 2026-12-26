@@ -4,7 +4,7 @@
 
 - **The VoLTE and VoWiFi icons survive closing the app.** With root, the service that draws them now runs apart from the app. Without root a small foreground service keeps them up to date through Shizuku or built-in access; it is off until the user agrees. Built-in access keeps Wireless debugging on while the icons are on.
 - The app asks once for unrestricted battery use, and About shows whether it is on.
-- **Fix 5G** also turns on Wi-Fi calling, adds LTE and 5G to the allowed network types when one is missing, and enables EN-DC where the modem has a switch for it. Undo restores the network types and the Wi-Fi calling switch.
+- **Fix 5G** also turns on Wi-Fi calling (preferring the mobile network, so VoLTE still registers on Wi-Fi where the carrier has none), adds LTE and 5G to the allowed network types when one is missing, and enables EN-DC where the modem has a switch for it. Undo restores the network types and the Wi-Fi calling switch.
 - **Install both patches** is available on every supported Tensor Pixel. The 5G band patch is skipped, with an explanation, on phones whose modem has no band table.
 - Patches record the system version they were made for, and the app says when an update has made them outdated.
 - **Live network:** old values are cleared when a reading fails, the message names the access that is missing, and readings come every 2 seconds. The carriers in use can be read without root where Android allows it. Home shows the live connection.
